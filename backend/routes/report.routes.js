@@ -5,12 +5,14 @@ const Company = require("../models/Company.model");
 const Baseline = require("../models/Baseline.model");
 const Simulation = require("../models/Simulation.model");
 const Report = require("../models/Report.model");
+const { resolveCompanyId } = require("../services/companyResolver");
 const path = require("path");
 const fs = require("fs");
 
 router.post("/", async (req, res, next) => {
   try {
-    const { companyId, baselineId, simulationId } = req.body;
+    let { companyId, baselineId, simulationId } = req.body;
+    companyId = await resolveCompanyId(companyId);
 
     const company = await Company.findById(companyId);
     const baseline = await Baseline.findById(baselineId);
@@ -29,7 +31,8 @@ router.post("/", async (req, res, next) => {
 
 router.get("/:companyId", async (req, res, next) => {
   try {
-    const reports = await Report.find({ companyId: req.params.companyId }).sort({ createdAt: -1 });
+    const cId = await resolveCompanyId(req.params.companyId);
+    const reports = await Report.find({ companyId: cId }).sort({ createdAt: -1 });
     res.json(reports);
   } catch (err) {
     next(err);

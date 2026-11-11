@@ -6,6 +6,7 @@ const fs = require("fs");
 const { UPLOAD_DIR, MAX_UPLOAD_MB } = require("../config/env");
 const { processUpload } = require("../services/extractor.service");
 const Upload = require("../models/Upload.model");
+const { resolveCompanyId } = require("../services/companyResolver");
 
 const uploadDir = path.resolve(UPLOAD_DIR);
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
@@ -22,9 +23,10 @@ const upload = multer({
 
 router.post("/", upload.single("file"), async (req, res, next) => {
   try {
-    const { companyId, fileType } = req.body;
+    let { companyId, fileType } = req.body;
     if (!companyId || !fileType) return res.status(400).json({ error: "companyId and fileType required" });
 
+    companyId = await resolveCompanyId(companyId);
     const result = await processUpload(companyId, fileType, req.file.path, req.file.originalname);
     res.status(201).json(result);
   } catch (err) {
@@ -34,7 +36,8 @@ router.post("/", upload.single("file"), async (req, res, next) => {
 
 router.get("/:companyId", async (req, res, next) => {
   try {
-    const uploads = await Upload.find({ companyId: req.params.companyId }).sort({ createdAt: -1 });
+    const cId = await resolveCompanyId(req.params.companyId);
+    const uploads = await Upload.find({ companyId: cId }).sort({ createdAt: -1 });
     res.json(uploads);
   } catch (err) {
     next(err);

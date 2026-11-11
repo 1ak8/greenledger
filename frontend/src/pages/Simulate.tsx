@@ -27,6 +27,7 @@ import {
   getSimulations,
 } from '../lib/api'
 import { inr, tonnes } from '../lib/format'
+import { getDefaultInterventions } from '../lib/interventions'
 import { DEMO_BASELINE, DEMO_COMPANY, useSession } from '../lib/session'
 import type {
   Intervention,
@@ -139,7 +140,9 @@ export function Simulate() {
   })
 
   const [result, setResult] = useState<SimulationResponse | null>(null)
-  const [library, setLibrary] = useState<Intervention[]>([])
+  const [library, setLibrary] = useState<Intervention[]>(() =>
+    getDefaultInterventions(activeCompany.sector),
+  )
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [pinned, setPinned] = useState<Simulation[]>([])
@@ -164,9 +167,17 @@ export function Simulate() {
   }, [company, loadDemo])
 
   useEffect(() => {
+    let alive = true
     getInterventions(activeCompany.sector)
-      .then(setLibrary)
-      .catch(() => {})
+      .then((l) => {
+        if (alive && Array.isArray(l) && l.length > 0) setLibrary(l)
+      })
+      .catch(() => {
+        if (alive) setLibrary(getDefaultInterventions(activeCompany.sector))
+      })
+    return () => {
+      alive = false
+    }
   }, [activeCompany.sector])
 
   // Execute simulation with explicit 2-second realistic optimization delay

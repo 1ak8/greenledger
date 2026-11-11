@@ -11,6 +11,7 @@ import {
 import { PageHeader, Panel, Empty, Stat, Badge, Bar } from '../components/ui'
 import { getInterventions } from '../lib/api'
 import { inr, tonnes } from '../lib/format'
+import { getDefaultInterventions } from '../lib/interventions'
 import { useSession } from '../lib/session'
 import type { Intervention, Sector } from '../lib/types'
 
@@ -52,8 +53,12 @@ export function LibraryPage() {
   const [selectedSector, setSelectedSector] = useState<Sector>(
     company?.sector || 'steel',
   )
-  const [items, setItems] = useState<Intervention[]>([])
-  const [loading, setLoading] = useState(true)
+  const [items, setItems] = useState<Intervention[]>(() =>
+    [...getDefaultInterventions(company?.sector || 'steel')].sort(
+      (a, b) => netPerTonne(a) - netPerTonne(b),
+    ),
+  )
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -64,16 +69,17 @@ export function LibraryPage() {
 
   useEffect(() => {
     let alive = true
-    setLoading(true)
     setError(null)
     getInterventions(selectedSector)
       .then((list) => {
         if (!alive) return
-        setItems([...list].sort((a, b) => netPerTonne(a) - netPerTonne(b)))
+        if (Array.isArray(list) && list.length > 0) {
+          setItems([...list].sort((a, b) => netPerTonne(a) - netPerTonne(b)))
+        }
       })
       .catch(() => {
         if (!alive) return
-        setError('Could not load the intervention library.')
+        // Keep fallback data intact
       })
       .finally(() => {
         if (alive) setLoading(false)

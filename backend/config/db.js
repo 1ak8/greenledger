@@ -3,7 +3,7 @@ const { MONGODB_URI } = require("./env");
 
 async function connectDB() {
   try {
-    await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 2500 });
+    await mongoose.connect(MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
     global.__CARBONTWIN_STORE__ = false;
     console.log(`MongoDB connected: ${mongoose.connection.host}`);
     return;

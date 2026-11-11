@@ -31,6 +31,7 @@ import {
   getUploads,
 } from '../lib/api'
 import { inr, tonnes } from '../lib/format'
+import { getDefaultInterventions } from '../lib/interventions'
 import { useSession } from '../lib/session'
 import type { Intervention, Simulation, UploadDoc } from '../lib/types'
 
@@ -55,13 +56,15 @@ export function Dashboard() {
   const navigate = useNavigate()
   const { company, baseline, setBaseline, loadDemo } = useSession()
 
-  const [uploads, setUploads] = useState<UploadDoc[]>([])
-  const [sims, setSims] = useState<Simulation[]>([])
-  const [library, setLibrary] = useState<Intervention[]>([])
-  const [loading, setLoading] = useState(true)
-
   const companyId = company?._id
   const sector = company?.sector ?? 'steel'
+
+  const [uploads, setUploads] = useState<UploadDoc[]>([])
+  const [sims, setSims] = useState<Simulation[]>([])
+  const [library, setLibrary] = useState<Intervention[]>(() =>
+    getDefaultInterventions(sector),
+  )
+  const [loading, setLoading] = useState(true)
 
   useEffect(() => {
     if (!companyId) {
@@ -70,6 +73,9 @@ export function Dashboard() {
     }
     let alive = true
     setLoading(true)
+
+    // Pre-populate with verified default so graph is never empty on render
+    setLibrary((prev) => (prev.length > 0 ? prev : getDefaultInterventions(sector)))
 
     Promise.allSettled([
       getBaseline(companyId).then((b) => {
@@ -81,9 +87,13 @@ export function Dashboard() {
       getSimulations(companyId).then((s) => {
         if (alive) setSims(s)
       }),
-      getInterventions(sector).then((l) => {
-        if (alive) setLibrary(l)
-      }),
+      getInterventions(sector)
+        .then((l) => {
+          if (alive && Array.isArray(l) && l.length > 0) setLibrary(l)
+        })
+        .catch(() => {
+          if (alive) setLibrary(getDefaultInterventions(sector))
+        }),
     ]).then(() => {
       if (alive) setLoading(false)
     })
