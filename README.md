@@ -94,3 +94,31 @@ so the full flow still runs end to end.
 **Scope boundary:** CarbonTwin produces an evidence trail, not a verification
 opinion. Every figure links to its source document and emission factor. Final
 verification remains with accredited third-party verifiers.
+
+| POST | `/api/report/:id/email` | Email the report to the signed-in user's account email |
+
+---
+
+## Report email delivery
+
+The Report page has an **Email report** button. The recipient is always the
+email on the signed-in account (taken from the auth token), never a free-form
+address. The generated PDF is attached; if the PDF is still rendering, the
+print-ready HTML is attached instead.
+
+Real inbox delivery uses SMTP (Gmail App Password works out of the box). Add to
+`backend/.env` and restart the backend:
+
+`
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=yourname@gmail.com
+SMTP_PASS=your-16-character-app-password
+MAIL_FROM=Green Ledger <yourname@gmail.com>
+`
+
+Create the App Password at Google Account ? Security ? 2-Step Verification ?
+App passwords. Until SMTP is configured, development mode uses an Ethereal test
+inbox and the UI shows a **Preview email** link instead of delivering to the
+inbox. Set `EMAIL_DEV_FALLBACK=false` to disable that fallback.

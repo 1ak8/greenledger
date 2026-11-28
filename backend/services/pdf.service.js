@@ -99,6 +99,46 @@ function generateReportHTML(company, baseline, simulation) {
       </tr>
     `).join("");
 
+  const esg = company.esg || {};
+  const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
+  const bandOf = (score) =>
+    score >= 75
+      ? "Leader"
+      : score >= 60
+        ? "Strong"
+        : score >= 45
+          ? "Developing"
+          : "Needs attention";
+
+  const ratio =
+    baseline.sectorMedian > 0 ? baseline.carbonIntensity / baseline.sectorMedian : 1;
+  const eScore = Math.round(clamp(100 - Math.max(0, ratio - 0.8) * 100, 0, 100));
+
+  const sDeclared =
+    Number.isFinite(esg.womenWorkforce) ||
+    Number.isFinite(esg.safetyIncidents) ||
+    Number.isFinite(esg.localSourcing);
+  const sScore = sDeclared
+    ? Math.round(
+        clamp((esg.womenWorkforce || 0) * 1.6, 0, 40) +
+          clamp(40 - (esg.safetyIncidents || 0) * 10, 0, 40) +
+          clamp((esg.localSourcing || 0) * 0.4, 0, 20),
+      )
+    : null;
+
+  const gFlags = [esg.esgPolicy, esg.antiCorruption, esg.grievance, esg.boardClimate];
+  const gDeclared = gFlags.some((f) => f !== undefined);
+  const gScore = gDeclared
+    ? Math.round((gFlags.filter(Boolean).length / 4) * 100)
+    : null;
+
+  const pillarScores = [eScore, sScore, gScore].filter((n) => typeof n === "number");
+  const overall = Math.round(
+    pillarScores.reduce((a, b) => a + b, 0) / pillarScores.length,
+  );
+  const esgRow = (label, score, note) =>
+    `<tr><td>${label}</td><td>${score === null ? "Not declared" : `${score}/100 · ${bandOf(score)}`}</td><td>${note}</td></tr>`;
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -147,6 +187,19 @@ function generateReportHTML(company, baseline, simulation) {
     <tr><th>Scope</th><th>Emissions (tCO₂e)</th><th>Share</th></tr>
     <tr><td>Scope 1 (Direct)</td><td>${baseline.scope1.toLocaleString()}</td><td>${baseline.totalEmissions > 0 ? Math.round(baseline.scope1 / baseline.totalEmissions * 100) : 0}%</td></tr>
     <tr><td>Scope 2 (Electricity)</td><td>${baseline.scope2.toLocaleString()}</td><td>${baseline.totalEmissions > 0 ? Math.round(baseline.scope2 / baseline.totalEmissions * 100) : 0}%</td></tr>
+  </table>
+
+  <h2>ESG Snapshot</h2>
+  <p class="subtitle" style="margin-bottom:8px">Environment is computed from your carbon baseline. Social and governance read from the profile you provided and are self-declared, not verified.</p>
+  <div class="metric-grid">
+    <div class="metric-box"><div class="label">Environment · computed</div><div class="value">${eScore}/100 · ${bandOf(eScore)}</div><div class="label">Intensity ${baseline.carbonIntensity} vs sector median ${baseline.sectorMedian} tCO2e/t</div></div>
+    <div class="metric-box"><div class="label">Overall readiness</div><div class="value">${overall}/100 · ${bandOf(overall)}</div><div class="label">Across declared pillars</div></div>
+  </div>
+  <table>
+    <tr><th>Pillar</th><th>Score</th><th>Basis</th></tr>
+    ${esgRow("Environment (E)", eScore, "Computed from carbon intensity against the sector median")}
+    ${esgRow("Social (S)", sScore, "Self-declared: workforce, safety, local sourcing")}
+    ${esgRow("Governance (G)", gScore, "Self-declared: policies, grievance, board oversight")}
   </table>
 
   <h2>Recommended Portfolio</h2>

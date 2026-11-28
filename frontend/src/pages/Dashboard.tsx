@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import {
   Activity,
+  AlertTriangle,
   ArrowRight,
   ArrowUpRight,
   Building2,
@@ -13,6 +14,7 @@ import {
   Leaf,
   MapPin,
   SlidersHorizontal,
+  X,
 } from 'lucide-react'
 import {
   PageHeader,
@@ -31,6 +33,9 @@ import {
   getUploads,
 } from '../lib/api'
 import { inr, tonnes } from '../lib/format'
+import { computeEsg } from '../lib/esg'
+import { computeCircular } from '../lib/circular'
+import { useAlerts } from '../lib/alerts'
 import { getDefaultInterventions } from '../lib/interventions'
 import { useSession } from '../lib/session'
 import type { Intervention, Simulation, UploadDoc } from '../lib/types'
@@ -55,6 +60,7 @@ const SECTOR_LABEL: Record<string, string> = {
 export function Dashboard() {
   const navigate = useNavigate()
   const { company, baseline, setBaseline, loadDemo } = useSession()
+  const { visible: alerts, dismiss: dismissAlert } = useAlerts()
 
   const companyId = company?._id
   const sector = company?.sector ?? 'steel'
@@ -226,6 +232,9 @@ export function Dashboard() {
     ? Math.min(100, Math.round((latest.totalCapex / latest.budget) * 100))
     : 0
 
+  const esgSnapshot = computeEsg(company, baseline)
+  const circular = computeCircular(company)
+
   return (
     <>
       <PageHeader
@@ -272,6 +281,45 @@ export function Dashboard() {
           </div>
         }
       />
+
+      {alerts.length > 0 && (
+        <div className="mb-5 space-y-2.5">
+          {alerts.map((alert) => (
+            <div
+              key={alert.id}
+              role="alert"
+              className="flex flex-wrap items-start gap-3 rounded-[10px] border border-[#f3d6d6] bg-[#fef5f5] px-4 py-3 shadow-[0_1px_2px_rgba(10,18,34,0.03)]"
+            >
+              <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#f0c9c9] bg-white text-[#b91c1c]">
+                <AlertTriangle size={14} strokeWidth={2.2} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[12.5px] font-bold text-[#991b1b]">
+                  {alert.title}
+                </p>
+                <p className="mt-0.5 text-[12.5px] leading-relaxed text-[#7f1d1d]">
+                  {alert.body}
+                </p>
+                {alert.action && (
+                  <button
+                    onClick={() => navigate(alert.action!.to)}
+                    className="mt-1.5 text-[12px] font-bold text-[#991b1b] underline underline-offset-2 hover:text-[#7f1d1d]"
+                  >
+                    {alert.action.label}
+                  </button>
+                )}
+              </div>
+              <button
+                onClick={() => dismissAlert(alert)}
+                aria-label="Dismiss alert"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-[5px] text-[#b91c1c]/70 transition-colors hover:bg-[#fbe3e3] hover:text-[#b91c1c]"
+              >
+                <X size={13} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
 
       {!baseline && loading && (
         <div className="space-y-4" aria-busy="true" aria-label="Loading overview">
@@ -684,6 +732,64 @@ export function Dashboard() {
                 </button>
               </Panel>
 
+              <Panel
+                title="ESG snapshot"
+                meta={
+                  esgSnapshot.overall === null
+                    ? 'Environment computed'
+                    : `Overall ${esgSnapshot.overall}/100 · ${esgSnapshot.band}`
+                }
+                action={
+                  <Link to="/company" className="link">
+                    Edit inputs
+                  </Link>
+                }
+              >
+                <div className="space-y-3">
+                  {esgSnapshot.pillars.map((p) => (
+                    <div key={p.key}>
+                      <div className="flex items-center justify-between gap-3 text-[12px]">
+                        <span className="flex items-center gap-1.5 font-semibold text-fg">
+                          <span className="font-mono text-[10.5px] font-bold text-[#5b6b82]">
+                            {p.key}
+                          </span>
+                          {p.name}
+                        </span>
+                        <span className="num font-semibold text-fg-dim">
+                          {p.score === null
+                            ? 'Not declared'
+                            : `${p.score}/100 · ${p.band}`}
+                        </span>
+                      </div>
+                      <div className="mt-1.5">
+                        <Bar
+                          value={p.score ?? 0}
+                          max={100}
+                          tone={
+                            p.key === 'E'
+                              ? 'jade'
+                              : p.key === 'S'
+                                ? 'forge'
+                                : 'amber'
+                          }
+                          height={5}
+                        />
+                      </div>
+                      <p className="mt-1 text-[11px] leading-snug text-[#64748b]">
+                        {p.basis}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+                <p className="mt-3.5 flex items-start gap-1.5 border-t border-line pt-3 text-[11.5px] leading-relaxed text-[#64748b]">
+                  <Leaf size={12} className="mt-0.5 shrink-0 text-jade" />
+                  <span>
+                    Environment is computed from your carbon baseline. Social
+                    and governance are self-declared, not verified.
+                  </span>
+                </p>
+              </Panel>
+
               <div className="rounded-[12px] border border-[#f0e2b6] bg-[#fffbeb] p-5 shadow-[0_1px_2px_rgba(10,18,34,0.03)]">
                 <div className="flex items-center justify-between gap-3">
                   <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[#92400e]">
@@ -764,6 +870,58 @@ export function Dashboard() {
                   the data has to come from you.
                 </p>
               </div>
+
+              <Panel
+                title="Circular loop"
+                meta={`${circular.loop.currentPct}% → ${circular.loop.potentialPct}%`}
+                action={
+                  <Link to="/circular" className="link">
+                    Open
+                  </Link>
+                }
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#5b6b82]">
+                    Material kept in the loop
+                  </span>
+                  <span className="num text-[12px] font-semibold text-fg">
+                    {circular.loop.currentPct}%
+                  </span>
+                </div>
+                <div className="mt-2">
+                  <Bar
+                    value={circular.loop.currentPct}
+                    max={100}
+                    tone="jade"
+                    height={6}
+                  />
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <div className="rounded-[8px] border border-line bg-[#fbfcfe] px-3 py-2.5">
+                    <div className="text-[10px] font-bold uppercase tracking-[0.05em] text-[#5b6b82]">
+                      Savings
+                    </div>
+                    <div className="num mt-1 text-[14px] font-semibold text-jade">
+                      {inr(circular.reuse.totalSavings + circular.buy.totalSavings)}
+                    </div>
+                  </div>
+                  <div className="rounded-[8px] border border-line bg-[#fbfcfe] px-3 py-2.5">
+                    <div className="text-[10px] font-bold uppercase tracking-[0.05em] text-[#5b6b82]">
+                      CO2 avoided
+                    </div>
+                    <div className="num mt-1 text-[14px] font-semibold text-fg">
+                      {tonnes(
+                        circular.reuse.totalCo2 + circular.buy.totalCo2,
+                      )}{' '}
+                      t
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-3 text-[11.5px] leading-relaxed text-[#64748b]">
+                  {tonnes(circular.loop.surplusTonnes)} t of surplus can go to
+                  other factories. Reuse first, then exchange.
+                </p>
+              </Panel>
             </div>
           </div>
 

@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ArrowRight, FileSearch, ShieldCheck } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  FileSearch,
+  Plus,
+  ShieldCheck,
+} from 'lucide-react'
 import { PageHeader, Panel, Empty, Badge } from '../components/ui'
 import { FileDropzone } from '../components/FileDropzone'
 import {
@@ -10,7 +17,7 @@ import {
   uploadDocument,
 } from '../lib/api'
 import { useSession } from '../lib/session'
-import type { UploadDoc } from '../lib/types'
+import type { ExtractedItem, UploadDoc } from '../lib/types'
 
 type FileKind = 'electricity' | 'fuel' | 'production'
 
@@ -69,6 +76,47 @@ const KIND_ORDER: Record<FileKind, number> = {
   production: 2,
 }
 
+const FIELD_OPTIONS: Record<
+  FileKind,
+  { value: string; label: string; unit: string }[]
+> = {
+  electricity: [
+    { value: 'electricity_consumed', label: 'Electricity consumed', unit: 'kWh' },
+  ],
+  fuel: [
+    { value: 'coal', label: 'Coal', unit: 'kg' },
+    { value: 'diesel', label: 'Diesel', unit: 'litre' },
+    { value: 'furnace_oil', label: 'Furnace oil', unit: 'litre' },
+    { value: 'natural_gas', label: 'Natural gas', unit: 'm3' },
+    { value: 'pet_coke', label: 'Pet coke', unit: 'kg' },
+    { value: 'lpg', label: 'LPG', unit: 'kg' },
+    { value: 'biomass_briquette', label: 'Biomass briquette', unit: 'kg' },
+  ],
+  production: [{ value: 'production', label: 'Production', unit: 'tonnes' }],
+}
+
+const EXPECTED_FIELDS: Record<FileKind, string[]> = {
+  electricity: ['electricity_consumed'],
+  fuel: FIELD_OPTIONS.fuel.map((f) => f.value),
+  production: ['production'],
+}
+
+const REVIEW_LABEL: Record<string, string> = {
+  unreadable: 'Value could not be read',
+  mismatch: 'Wrong document',
+  out_of_range: 'Value out of range',
+  missing_field: 'Expected field missing',
+}
+
+type Draft = { field: string; value: string; unit: string; period: string }
+
+const defaultDraft = (kind: FileKind): Draft => ({
+  field: FIELD_OPTIONS[kind][0].value,
+  value: '',
+  unit: FIELD_OPTIONS[kind][0].unit,
+  period: '',
+})
+
 export function Upload() {
   const navigate = useNavigate()
   const { company, setBaseline, loadDemo } = useSession()
@@ -78,6 +126,14 @@ export function Upload() {
   const [busy, setBusy] = useState<Record<string, boolean>>({})
   const [error, setError] = useState<string | null>(null)
   const [calculating, setCalculating] = useState(false)
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({})
+  const [saving, setSaving] = useState<Record<string, boolean>>({})
+
+  const draftOf = (u: UploadDoc): Draft =>
+    drafts[u._id] ?? defaultDraft(u.fileType)
+
+  const editDraft = (id: string, patch: Partial<Draft>, fallback: Draft) =>
+    setDrafts((d) => ({ ...d, [id]: { ...(d[id] ?? fallback), ...patch } }))
 
   useEffect(() => {
     if (!company) {
@@ -151,8 +207,13 @@ export function Upload() {
     setCalculating(true)
     setError(null)
     try {
+      // Documents flagged for review are held back until they are fixed, so a
+      // mis-read value never reaches the baseline silently.
+      const ready = uploads.filter(
+        (u) => u.validation?.status !== 'needs_review',
+      )
       await Promise.all(
-        uploads.map((u) => updateUpload(u._id, u.extractedData)),
+        ready.map((u) => updateUpload(u._id, u.extractedData, u.validation)),
       )
       const baseline = await computeBaseline(company._id)
       setBaseline(baseline)
@@ -167,8 +228,59 @@ export function Upload() {
     }
   }
 
+  async function saveManual(u: UploadDoc) {
+    const d = draftOf(u)
+    const value = Number(d.value)
+    if (!d.field || !(value > 0)) {
+      setError(`Enter a value greater than zero for ${u.originalName}.`)
+      return
+    }
+    setSaving((s) => ({ ...s, [u._id]: true }))
+    setError(null)
+    try {
+      const manual: ExtractedItem = {
+        field: d.field,
+        value,
+        unit: d.unit,
+        period: d.period || '',
+        sourceDoc: u.originalName,
+        confidence: 1,
+        manualOverride: true,
+      }
+      // Keep only the rows that genuinely belong to this slot, drop the ones
+      // the detector flagged, and add the manually entered correction.
+      const kept = u.extractedData.filter(
+        (item) =>
+          EXPECTED_FIELDS[u.fileType].includes(item.field) &&
+          !(item.field === manual.field && item.period === manual.period),
+      )
+      const updated = await updateUpload(u._id, [...kept, manual], {
+        status: 'ok',
+        code: null,
+        reason: '',
+        issues: ['Manually entered after automatic review.'],
+        detectedType: u.fileType,
+        engine: u.validation?.engine,
+      })
+      setUploads((prev) => prev.map((x) => (x._id === u._id ? updated : x)))
+      setDrafts((dd) => {
+        const next = { ...dd }
+        delete next[u._id]
+        return next
+      })
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { error?: string } } }).response?.data
+          ?.error || 'Could not save the manual value.'
+      setError(msg)
+    } finally {
+      setSaving((s) => ({ ...s, [u._id]: false }))
+    }
+  }
+
   const hasData = rows.length > 0
   const covered = new Set(uploads.map((u) => u.fileType)).size
+  const flagged = uploads.filter((u) => u.validation?.status === 'needs_review')
 
   return (
     <>
@@ -298,6 +410,141 @@ export function Upload() {
             </div>
           }
         >
+          {flagged.length > 0 && (
+            <div className="space-y-3 border-b border-[#f3d6d6] bg-[#fef7f7] px-5 py-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[#f0c9c9] bg-white text-[#b91c1c]">
+                  <AlertTriangle size={13} strokeWidth={2.2} />
+                </span>
+                <p className="text-[12.5px] font-bold text-[#991b1b]">
+                  {flagged.length} document{flagged.length > 1 ? 's' : ''} need
+                  review
+                </p>
+                <span className="ml-auto rounded-full border border-[#f0c9c9] bg-white px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.05em] text-[#b91c1c]">
+                  Held back from the baseline
+                </span>
+              </div>
+
+              {flagged.map((u) => {
+                const d = draftOf(u)
+                const fallback = defaultDraft(u.fileType)
+                return (
+                  <div
+                    key={u._id}
+                    className="rounded-[10px] border border-[#f3d6d6] bg-white p-4"
+                  >
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          KIND_DOT[u.fileType] ?? 'bg-[#94a3b8]'
+                        }`}
+                      />
+                      <span className="text-[12.5px] font-bold text-fg">
+                        {u.originalName || `${u.fileType} document`}
+                      </span>
+                      <Badge>{REVIEW_LABEL[u.validation?.code ?? ''] ?? 'Needs review'}</Badge>
+                      {u.validation?.engine && (
+                        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-[#94a3b8]">
+                          checked by {u.validation.engine === 'ai' ? 'AI' : 'rules'}
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1.5 text-[12px] leading-relaxed text-[#7f1d1d]">
+                      {u.validation?.reason ||
+                        'This document could not be read as a valid record.'}
+                    </p>
+                    {(u.validation?.issues?.length ?? 0) > 1 && (
+                      <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[11.5px] text-[#9a3412]">
+                        {u.validation!.issues!.slice(1, 4).map((it) => (
+                          <li key={it}>{it}</li>
+                        ))}
+                      </ul>
+                    )}
+
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        saveManual(u)
+                      }}
+                      className="mt-3 grid gap-2 sm:grid-cols-[1.5fr_1fr_4.5rem_1fr_auto] sm:items-end"
+                    >
+                      <div>
+                        <label className="label">Field</label>
+                        <select
+                          className="field"
+                          value={d.field}
+                          onChange={(e) => {
+                            const opt = FIELD_OPTIONS[u.fileType].find(
+                              (o) => o.value === e.target.value,
+                            )
+                            editDraft(
+                              u._id,
+                              { field: e.target.value, unit: opt?.unit ?? d.unit },
+                              fallback,
+                            )
+                          }}
+                        >
+                          {FIELD_OPTIONS[u.fileType].map((o) => (
+                            <option key={o.value} value={o.value}>
+                              {o.label}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="label">Value</label>
+                        <input
+                          type="number"
+                          min="0"
+                          className="field num"
+                          placeholder="0"
+                          value={d.value}
+                          onChange={(e) =>
+                            editDraft(u._id, { value: e.target.value }, fallback)
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="label">Unit</label>
+                        <input
+                          className="field"
+                          value={d.unit}
+                          onChange={(e) =>
+                            editDraft(u._id, { unit: e.target.value }, fallback)
+                          }
+                        />
+                      </div>
+                      <div>
+                        <label className="label">Period</label>
+                        <input
+                          className="field"
+                          placeholder="2026-01"
+                          value={d.period}
+                          onChange={(e) =>
+                            editDraft(u._id, { period: e.target.value }, fallback)
+                          }
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={saving[u._id]}
+                        className="btn btn-primary"
+                      >
+                        <Plus size={14} />
+                        {saving[u._id] ? 'Saving...' : 'Add value'}
+                      </button>
+                    </form>
+                    <p className="mt-2 flex items-center gap-1.5 text-[11px] text-[#9a3412]">
+                      <Check size={11} />
+                      Adding a value marks this document reviewed and lets it
+                      enter the baseline.
+                    </p>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+
           {!hasData ? (
             <Empty
               title="No line items yet"

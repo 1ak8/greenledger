@@ -15,6 +15,7 @@ import {
   PiggyBank,
   Pin,
   Play,
+  Recycle,
   Timer,
   Wallet,
 } from 'lucide-react'
@@ -27,6 +28,7 @@ import {
   getSimulations,
 } from '../lib/api'
 import { inr, tonnes } from '../lib/format'
+import { computeCircular } from '../lib/circular'
 import { getDefaultInterventions } from '../lib/interventions'
 import { DEMO_BASELINE, DEMO_COMPANY, useSession } from '../lib/session'
 import type {
@@ -254,6 +256,9 @@ export function Simulate() {
   const budgetPct = sim
     ? Math.min(100, Math.round((sim.totalCapex / (budget * 1e7)) * 100))
     : 0
+  const circular = computeCircular(activeCompany)
+  const circularSavings = circular.reuse.totalSavings + circular.buy.totalSavings
+  const circularCo2 = circular.reuse.totalCo2 + circular.buy.totalCo2
 
   async function persistSimulation() {
     const res = await simulate({
@@ -757,6 +762,61 @@ export function Simulate() {
               />
             </Panel>
           )}
+
+          <Panel
+            title="Circular economy add-ons"
+            meta="Separate from the optimiser"
+            accent
+            action={
+              <button
+                onClick={() => navigate('/circular')}
+                className="link inline-flex items-center gap-1"
+              >
+                Open circular economy
+                <ArrowRight size={12} />
+              </button>
+            }
+          >
+            <p className="mb-3.5 flex items-start gap-2 text-[12px] leading-relaxed text-fg-dim">
+              <Recycle size={13} className="mt-0.5 shrink-0 text-jade" />
+              <span>
+                Reusing scrap and buying recovered material adds savings and
+                abatement on top of the capital portfolio. These figures are
+                tracked on their own and do not change the optimiser result.
+              </span>
+            </p>
+            <div className="grid gap-2 sm:grid-cols-3">
+              {[
+                {
+                  l: 'Reuse + recover savings',
+                  v: `${inr(circularSavings)} / yr`,
+                  tone: 'text-jade',
+                },
+                {
+                  l: 'Circular CO2 avoided',
+                  v: `${tonnes(circularCo2)} tCO2e`,
+                  tone: 'text-fg',
+                },
+                {
+                  l: 'Loop score',
+                  v: `${circular.loop.currentPct}% → ${circular.loop.potentialPct}%`,
+                  tone: 'text-fg',
+                },
+              ].map((s) => (
+                <div
+                  key={s.l}
+                  className="rounded-[8px] border border-line bg-[#fbfcfe] px-3 py-2.5"
+                >
+                  <div className="text-[10px] font-bold uppercase tracking-[0.05em] text-[#5b6b82]">
+                    {s.l}
+                  </div>
+                  <div className={`num mt-1 text-[14px] font-semibold ${s.tone}`}>
+                    {s.v}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Panel>
 
           <div className="grid gap-5 xl:grid-cols-2">
             {sim && sim.projection.length > 0 && (

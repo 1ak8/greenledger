@@ -8,6 +8,7 @@ const env = require("./config/env");
  * resolved against whichever database backend is available.
  */
 function buildApp() {
+  const authRoutes = require("./routes/auth.routes");
   const companyRoutes = require("./routes/company.routes");
   const uploadRoutes = require("./routes/upload.routes");
   const emissionsRoutes = require("./routes/emissions.routes");
@@ -28,6 +29,7 @@ function buildApp() {
   app.use(express.json({ limit: "50mb" }));
   app.use("/uploads", express.static(env.UPLOAD_DIR));
 
+  app.use("/api/auth", authRoutes);
   app.use("/api/company", companyRoutes);
   app.use("/api/upload", uploadRoutes);
   app.use("/api/emissions", emissionsRoutes);

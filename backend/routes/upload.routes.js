@@ -53,6 +53,10 @@ router.put("/:id", async (req, res, next) => {
       doc.extractedData = req.body.extractedData;
       doc.status = "reviewed";
     }
+    // A manual correction clears the "needs review" flag.
+    if (req.body.validation) {
+      doc.validation = req.body.validation;
+    }
     await doc.save();
     res.json(doc);
   } catch (err) {

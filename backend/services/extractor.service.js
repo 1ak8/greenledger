@@ -1,5 +1,6 @@
 const Upload = require("../models/Upload.model");
-const { extractFromFile } = require("./gemini.service");
+const { extractFromFile, analyzeFromFile } = require("./gemini.service");
+const { validateExtraction } = require("./validate.service");
 
 const UNIT_MAP = {
   kwh: "kWh",
@@ -36,7 +37,13 @@ function normaliseUnit(value, rawUnit) {
 }
 
 async function processUpload(companyId, fileType, filePath, originalName) {
-  const rawItems = await extractFromFile(filePath, fileType);
+  // Prefer the analysis call: it returns items AND a verdict on whether the
+  // document is readable and belongs in this slot. Falls back to plain
+  // extraction (or mock data) when Gemini is not configured.
+  const analysis = await analyzeFromFile(filePath, fileType);
+  const rawItems = analysis
+    ? analysis.items
+    : await extractFromFile(filePath, fileType);
 
   const extractedData = rawItems.map((item) => {
     const norm = normaliseUnit(item.value, item.unit);
@@ -51,13 +58,26 @@ async function processUpload(companyId, fileType, filePath, originalName) {
     };
   });
 
+  const validation = validateExtraction({
+    items: extractedData,
+    fileType,
+    originalName,
+    ai: analysis,
+  });
+
   const upload = await Upload.create({
     companyId,
     fileType,
     originalName,
     filePath,
     extractedData,
-    status: extractedData.length > 0 ? "extracted" : "failed",
+    validation,
+    status:
+      validation.status === "needs_review"
+        ? "needs_review"
+        : extractedData.length > 0
+          ? "extracted"
+          : "failed",
   });
 
   return upload;

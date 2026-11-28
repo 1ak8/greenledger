@@ -5,7 +5,13 @@ const Company = require("../models/Company.model");
 const Baseline = require("../models/Baseline.model");
 const Simulation = require("../models/Simulation.model");
 const Report = require("../models/Report.model");
+const User = require("../models/User.model");
 const { resolveCompanyId } = require("../services/companyResolver");
+const { requireAuth } = require("../middleware/auth");
+const {
+  isEmailConfigured,
+  sendReportEmail,
+} = require("../services/email.service");
 const path = require("path");
 const fs = require("fs");
 
@@ -24,6 +30,64 @@ router.post("/", async (req, res, next) => {
 
     const { report, html } = await generateReport(company, baseline, simulation);
     res.json({ report, html });
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get("/email/status", requireAuth, (req, res) => {
+  res.json({ configured: isEmailConfigured() });
+});
+
+/**
+ * Emails the generated report to the signed-in user's own account email.
+ * The recipient is always taken from the verified token — never from the body.
+ */
+router.post("/:id/email", requireAuth, async (req, res, next) => {
+  try {
+    const report = await Report.findById(req.params.id);
+    if (!report) return res.status(404).json({ error: "Report not found" });
+
+    const user = await User.findById(req.userId);
+    if (!user) {
+      return res.status(401).json({ error: "Please sign in again to send the report." });
+    }
+
+    if (String(report.companyId) !== String(user.companyId)) {
+      return res
+        .status(403)
+        .json({ error: "This report belongs to a different workspace." });
+    }
+
+    const [company, baseline, simulation] = await Promise.all([
+      Company.findById(report.companyId),
+      report.baselineId ? Baseline.findById(report.baselineId) : null,
+      report.simulationId ? Simulation.findById(report.simulationId) : null,
+    ]);
+
+    if (!company || !baseline || !simulation) {
+      return res
+        .status(409)
+        .json({ error: "Report data is incomplete. Please regenerate the report." });
+    }
+
+    const result = await sendReportEmail({
+      user,
+      company,
+      baseline,
+      simulation,
+      report,
+    });
+
+    res.json({
+      sent: true,
+      to: user.email,
+      messageId: result.messageId,
+      attachment: result.attachment,
+      attachmentName: result.attachmentName,
+      mode: result.mode,
+      previewUrl: result.previewUrl,
+    });
   } catch (err) {
     next(err);
   }

@@ -3,21 +3,26 @@ import { useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   Check,
+  CheckCircle2,
   Download,
   FileText,
   Loader2,
+  Mail,
   RefreshCw,
   ShieldAlert,
 } from 'lucide-react'
 import { PageHeader, Panel, Badge } from '../components/ui'
 import {
+  emailReport,
   generateReport,
+  getBaseline,
   getSimulations,
   reportDownloadUrl,
   simulate,
 } from '../lib/api'
 import { inr, tonnes } from '../lib/format'
 import { DEMO_BASELINE, DEMO_COMPANY, useSession } from '../lib/session'
+import { useAuth } from '../lib/auth'
 import type { Simulation } from '../lib/types'
 
 const CONTENTS = [
@@ -30,16 +35,26 @@ const CONTENTS = [
 
 export function ReportPage() {
   const navigate = useNavigate()
-  const { company, baseline, loadDemo } = useSession()
+  const { company, baseline, loadDemo, setBaseline } = useSession()
+  const { user } = useAuth()
 
   const activeCompany = company || DEMO_COMPANY
-  const activeBaseline = baseline || DEMO_BASELINE
+  const baselineMatchesCompany = Boolean(
+    baseline && String(baseline.companyId) === String(activeCompany._id),
+  )
+  const activeBaseline = baselineMatchesCompany ? baseline! : DEMO_BASELINE
 
   const [sim, setSim] = useState<Simulation | null>(null)
   const [html, setHtml] = useState<string | null>(null)
   const [reportId, setReportId] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [emailing, setEmailing] = useState(false)
+  const [emailNote, setEmailNote] = useState<{
+    tone: 'ok' | 'error'
+    text: string
+    previewUrl?: string
+  } | null>(null)
   const autoRan = useRef(false)
 
   useEffect(() => {
@@ -47,6 +62,24 @@ export function ReportPage() {
       loadDemo()
     }
   }, [company, loadDemo])
+
+  // The session may still hold the demo baseline while a real workspace loads.
+  // Resolve the company's own baseline before any report is generated.
+  useEffect(() => {
+    if (!company || baselineMatchesCompany) return
+    if (String(company._id).startsWith('demo-')) return
+    let alive = true
+    getBaseline(company._id)
+      .then((b) => {
+        if (alive) setBaseline(b)
+      })
+      .catch(() => {
+        // No baseline yet — the report stays disabled until one exists.
+      })
+    return () => {
+      alive = false
+    }
+  }, [company, baselineMatchesCompany, setBaseline])
 
   useEffect(() => {
     let alive = true
@@ -100,9 +133,10 @@ export function ReportPage() {
   }, [activeCompany, activeBaseline])
 
   const onGenerate = useCallback(async () => {
-    if (!sim) return
+    if (!sim || !baselineMatchesCompany) return
     setBusy(true)
     setError(null)
+    setEmailNote(null)
     try {
       const res = await generateReport({
         companyId: activeCompany._id,
@@ -116,14 +150,50 @@ export function ReportPage() {
     } finally {
       setBusy(false)
     }
-  }, [activeCompany, activeBaseline, sim])
+  }, [activeCompany, activeBaseline, sim, baselineMatchesCompany])
+
+  const onEmail = useCallback(async () => {
+    if (!reportId || emailing) return
+    setEmailing(true)
+    setEmailNote(null)
+    try {
+      const res = await emailReport(reportId)
+      setEmailNote({
+        tone: 'ok',
+        text:
+          res.mode === 'preview'
+            ? `Test email prepared for ${res.to} with the ${
+                res.attachment === 'html' ? 'HTML' : 'PDF'
+              } attached. Add Gmail SMTP credentials in backend/.env for real inbox delivery.`
+            : `Report emailed to ${res.to} with the ${
+                res.attachment === 'html' ? 'print-ready HTML' : 'PDF'
+              } attached.`,
+        previewUrl: res.previewUrl,
+      })
+    } catch (err) {
+      const e = err as {
+        response?: { data?: { error?: string; code?: string } }
+      }
+      const code = e.response?.data?.code
+      setEmailNote({
+        tone: 'error',
+        text:
+          code === 'EMAIL_NOT_CONFIGURED'
+            ? 'Email is not configured yet. Add SMTP_USER and SMTP_PASS to backend/.env and restart the server.'
+            : e.response?.data?.error ||
+              'Could not email the report. Please try again.',
+      })
+    } finally {
+      setEmailing(false)
+    }
+  }, [reportId, emailing])
 
   useEffect(() => {
-    if (sim && !autoRan.current) {
+    if (sim && baselineMatchesCompany && !autoRan.current) {
       autoRan.current = true
       onGenerate()
     }
-  }, [sim, onGenerate])
+  }, [sim, baselineMatchesCompany, onGenerate])
 
   const summaryRows: { label: string; value: string; tone?: string }[] = [
     { label: 'Company', value: activeCompany.name },
@@ -171,11 +241,28 @@ export function ReportPage() {
           <div className="flex items-center gap-2">
             <button
               onClick={onGenerate}
-              disabled={busy || !sim}
+              disabled={busy || !sim || !baselineMatchesCompany}
               className="btn btn-secondary"
             >
               <RefreshCw size={14} className={busy ? 'animate-spin' : ''} />
               {busy ? 'Generating…' : html ? 'Regenerate' : 'Generate'}
+            </button>
+            <button
+              onClick={onEmail}
+              disabled={!reportId || emailing || busy}
+              className="btn btn-secondary"
+              title={
+                user?.email
+                  ? `Send the report to ${user.email}`
+                  : 'Send the report to your account email'
+              }
+            >
+              {emailing ? (
+                <Loader2 size={14} className="animate-spin" />
+              ) : (
+                <Mail size={14} />
+              )}
+              {emailing ? 'Sending…' : 'Email report'}
             </button>
             {reportId ? (
               <a
@@ -220,6 +307,44 @@ export function ReportPage() {
             </div>
           </header>
 
+          {error && (
+            <div
+              role="alert"
+              className="mx-4 mt-3 flex items-start gap-2 rounded-[7px] border border-[#f3d6d6] bg-[#fef5f5] px-3 py-2 text-[12.5px] font-medium text-[#b91c1c]"
+            >
+              <ShieldAlert size={14} className="mt-0.5 shrink-0" />
+              {error}
+            </div>
+          )}
+
+          {emailNote && (
+            <div
+              role="status"
+              className={`mx-4 mt-3 flex flex-wrap items-start gap-2 rounded-[7px] border px-3 py-2 text-[12.5px] font-medium ${
+                emailNote.tone === 'ok'
+                  ? 'border-[#d4ebdc] bg-[#f2fbf5] text-[#166534]'
+                  : 'border-[#f3d6d6] bg-[#fef5f5] text-[#b91c1c]'
+              }`}
+            >
+              {emailNote.tone === 'ok' ? (
+                <CheckCircle2 size={14} className="mt-0.5 shrink-0" />
+              ) : (
+                <ShieldAlert size={14} className="mt-0.5 shrink-0" />
+              )}
+              <span className="min-w-0 flex-1">{emailNote.text}</span>
+              {emailNote.previewUrl && (
+                <a
+                  href={emailNote.previewUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="shrink-0 font-semibold underline underline-offset-2"
+                >
+                  Preview email
+                </a>
+              )}
+            </div>
+          )}
+
           <div className="bg-[#eef2f7] p-3 sm:p-5">
             {html ? (
               <iframe
@@ -261,7 +386,7 @@ export function ReportPage() {
                     </p>
                     <button
                       onClick={onGenerate}
-                      disabled={busy || !sim}
+                      disabled={busy || !sim || !baselineMatchesCompany}
                       className="btn btn-primary mt-5"
                     >
                       Generate report
@@ -272,16 +397,6 @@ export function ReportPage() {
               </div>
             )}
           </div>
-
-          {error && (
-            <div
-              role="alert"
-              className="mx-4 mt-3 flex items-start gap-2 rounded-[7px] border border-[#f3d6d6] bg-[#fef5f5] px-3 py-2 text-[12.5px] font-medium text-[#b91c1c]"
-            >
-              <ShieldAlert size={14} className="mt-0.5 shrink-0" />
-              {error}
-            </div>
-          )}
 
           <footer className="flex flex-wrap items-center gap-2 border-t border-line bg-[#fbfcfe] px-4 py-2.5 text-[11.5px] font-medium text-[#5b6b82]">
             <span className="h-1.5 w-1.5 rounded-full bg-forge" aria-hidden="true" />

@@ -8,6 +8,16 @@ export type Sector =
   | 'paper'
   | 'other'
 
+export interface EsgInputs {
+  womenWorkforce?: number
+  safetyIncidents?: number
+  localSourcing?: number
+  esgPolicy?: boolean
+  antiCorruption?: boolean
+  grievance?: boolean
+  boardClimate?: boolean
+}
+
 export interface Company {
   _id: string
   name: string
@@ -20,6 +30,7 @@ export interface Company {
   exportShare: number
   exportDestination: string
   powerTariff: number
+  esg?: EsgInputs
 }
 
 export interface ExtractedItem {
@@ -32,12 +43,23 @@ export interface ExtractedItem {
   manualOverride: boolean
 }
 
+export interface UploadValidation {
+  status: 'ok' | 'needs_review'
+  code?: 'unreadable' | 'mismatch' | 'out_of_range' | 'missing_field' | null
+  reason?: string
+  issues?: string[]
+  detectedType?: string
+  engine?: 'ai' | 'rules' | string
+  confidence?: number
+}
+
 export interface UploadDoc {
   _id: string
   companyId: string
   fileType: 'electricity' | 'fuel' | 'production'
   originalName: string
   extractedData: ExtractedItem[]
+  validation?: UploadValidation
   status: string
   createdAt: string
 }

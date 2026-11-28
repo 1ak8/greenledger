@@ -3,14 +3,16 @@ import { useNavigate } from 'react-router-dom'
 import {
   ArrowRight,
   Building2,
+  Check,
   Factory,
   Globe2,
+  Leaf,
   Play,
   PlugZap,
   Users,
 } from 'lucide-react'
 import { PageHeader, Panel, Badge } from '../components/ui'
-import { createCompany } from '../lib/api'
+import { createCompany, updateCompany } from '../lib/api'
 import { useSession } from '../lib/session'
 import type { Sector } from '../lib/types'
 
@@ -72,53 +74,144 @@ function SectionLabel({
   )
 }
 
+function Toggle({
+  checked,
+  onChange,
+  label,
+  hint,
+}: {
+  checked: boolean
+  onChange: (v: boolean) => void
+  label: string
+  hint: string
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={() => onChange(!checked)}
+      className="flex w-full items-start gap-2.5 rounded-[8px] border border-line bg-[#fbfcfe] px-3 py-2.5 text-left transition-colors hover:border-line-strong"
+    >
+      <span
+        className={`mt-0.5 flex shrink-0 items-center justify-center rounded-[5px] border ${
+          checked
+            ? 'border-jade bg-jade text-white'
+            : 'border-line-strong bg-white text-transparent'
+        }`}
+        style={{ height: 18, width: 18 }}
+      >
+        <Check size={12} strokeWidth={3} />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[12.5px] font-semibold text-fg">
+          {label}
+        </span>
+        <span className="mt-0.5 block text-[11.5px] leading-snug text-[#64748b]">
+          {hint}
+        </span>
+      </span>
+    </button>
+  )
+}
+
+/** Only a real Mongo-style id can be updated; demo/offline ids fall back to create. */
+const isPersistableId = (id?: string) =>
+  typeof id === 'string' && /^[a-f0-9]{24}$/i.test(id)
+
+const toNum = (v: string) => (v.trim() === '' ? undefined : Number(v))
+
 export function Company() {
   const navigate = useNavigate()
-  const { setCompany, setBaseline, loadDemo } = useSession()
+  const { company: sessionCompany, setCompany, setBaseline, loadDemo } =
+    useSession()
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [saved, setSaved] = useState(false)
 
-  const [form, setForm] = useState({
-    name: '',
-    sector: 'steel' as Sector,
-    state: 'Chhattisgarh',
-    annualProduction: '',
-    productionUnit: 'tonnes',
-    employees: '',
-    revenue: '',
-    exportShare: '',
-    exportDestination: 'Germany',
-    powerTariff: '8',
-  })
+  const editing = isPersistableId(sessionCompany?._id)
+  const existing = editing ? sessionCompany : null
+
+  const [form, setForm] = useState(() => ({
+    name: existing?.name ?? '',
+    sector: (existing?.sector ?? 'steel') as Sector,
+    state: existing?.state ?? 'Chhattisgarh',
+    annualProduction: existing ? String(existing.annualProduction) : '',
+    productionUnit: existing?.productionUnit ?? 'tonnes',
+    employees: existing?.employees ? String(existing.employees) : '',
+    revenue: existing?.revenue ? String(existing.revenue) : '',
+    exportShare:
+      existing && existing.exportShare ? String(existing.exportShare) : '',
+    exportDestination: existing?.exportDestination ?? 'Germany',
+    powerTariff: existing ? String(existing.powerTariff) : '8',
+  }))
+
+  const [esg, setEsg] = useState(() => ({
+    womenWorkforce: existing?.esg?.womenWorkforce != null ? String(existing.esg.womenWorkforce) : '',
+    safetyIncidents: existing?.esg?.safetyIncidents != null ? String(existing.esg.safetyIncidents) : '',
+    localSourcing: existing?.esg?.localSourcing != null ? String(existing.esg.localSourcing) : '',
+    esgPolicy: existing?.esg?.esgPolicy ?? false,
+    antiCorruption: existing?.esg?.antiCorruption ?? false,
+    grievance: existing?.esg?.grievance ?? false,
+    boardClimate: existing?.esg?.boardClimate ?? false,
+  }))
 
   const update = (key: keyof typeof form, value: string) =>
     setForm((f) => ({ ...f, [key]: value }))
 
+  const updateEsgNum = (
+    key: 'womenWorkforce' | 'safetyIncidents' | 'localSourcing',
+    value: string,
+  ) => setEsg((s) => ({ ...s, [key]: value }))
+
+  const updateEsgFlag = (
+    key: 'esgPolicy' | 'antiCorruption' | 'grievance' | 'boardClimate',
+    value: boolean,
+  ) => setEsg((s) => ({ ...s, [key]: value }))
+
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
     setError(null)
+    setSaved(false)
 
     if (!form.name.trim()) return setError('Company name is required.')
     if (!form.annualProduction || Number(form.annualProduction) <= 0)
       return setError('Annual production must be greater than zero.')
 
+    const payload = {
+      name: form.name.trim(),
+      sector: form.sector,
+      state: form.state,
+      annualProduction: Number(form.annualProduction),
+      productionUnit: form.productionUnit,
+      employees: form.employees ? Number(form.employees) : undefined,
+      revenue: form.revenue ? Number(form.revenue) : undefined,
+      exportShare: form.exportShare ? Number(form.exportShare) : 0,
+      exportDestination: form.exportDestination.trim(),
+      powerTariff: Number(form.powerTariff) || 8,
+      esg: {
+        womenWorkforce: toNum(esg.womenWorkforce),
+        safetyIncidents: toNum(esg.safetyIncidents),
+        localSourcing: toNum(esg.localSourcing),
+        esgPolicy: esg.esgPolicy,
+        antiCorruption: esg.antiCorruption,
+        grievance: esg.grievance,
+        boardClimate: esg.boardClimate,
+      },
+    }
+
     setSubmitting(true)
     try {
-      const company = await createCompany({
-        name: form.name.trim(),
-        sector: form.sector,
-        state: form.state,
-        annualProduction: Number(form.annualProduction),
-        productionUnit: form.productionUnit,
-        employees: form.employees ? Number(form.employees) : undefined,
-        revenue: form.revenue ? Number(form.revenue) : undefined,
-        exportShare: form.exportShare ? Number(form.exportShare) : 0,
-        exportDestination: form.exportDestination.trim(),
-        powerTariff: Number(form.powerTariff) || 8,
-      })
-      setCompany(company)
-      setBaseline(null)
-      navigate('/upload')
+      if (editing && sessionCompany) {
+        const updated = await updateCompany(sessionCompany._id, payload)
+        setCompany(updated)
+        setSaved(true)
+      } else {
+        const created = await createCompany(payload)
+        setCompany(created)
+        setBaseline(null)
+        navigate('/upload')
+      }
     } catch (err) {
       const msg =
         (err as { response?: { data?: { error?: string } } }).response?.data
@@ -362,6 +455,96 @@ export function Company() {
                 </div>
               </div>
             </section>
+
+            <section className="px-5 py-5 sm:px-6 sm:py-6">
+              <SectionLabel
+                icon={<Leaf size={14} />}
+                title="ESG inputs (self-declared)"
+                hint="Optional. Social and governance indicators you declare — shown as self-declared, never verified. The Environment pillar is computed from your carbon baseline."
+              />
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div>
+                  <label htmlFor="womenWorkforce" className="label">
+                    Women in workforce (%)
+                  </label>
+                  <input
+                    id="womenWorkforce"
+                    type="number"
+                    min="0"
+                    max="100"
+                    className="field num"
+                    placeholder="18"
+                    value={esg.womenWorkforce}
+                    onChange={(e) =>
+                      updateEsgNum('womenWorkforce', e.target.value)
+                    }
+                  />
+                </div>
+                <div>
+                  <label htmlFor="safetyIncidents" className="label">
+                    Safety incidents (last 12 months)
+                  </label>
+                  <input
+                    id="safetyIncidents"
+                    type="number"
+                    min="0"
+                    className="field num"
+                    placeholder="0"
+                    value={esg.safetyIncidents}
+                    onChange={(e) =>
+                      updateEsgNum('safetyIncidents', e.target.value)
+                    }
+                  />
+                </div>
+                <div>
+                  <label htmlFor="localSourcing" className="label">
+                    Local sourcing (%)
+                  </label>
+                  <input
+                    id="localSourcing"
+                    type="number"
+                    min="0"
+                    max="100"
+                    className="field num"
+                    placeholder="42"
+                    value={esg.localSourcing}
+                    onChange={(e) => updateEsgNum('localSourcing', e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                <Toggle
+                  checked={esg.esgPolicy}
+                  onChange={(v) => updateEsgFlag('esgPolicy', v)}
+                  label="Climate / ESG policy in place"
+                  hint="Board-approved policy covering emissions."
+                />
+                <Toggle
+                  checked={esg.antiCorruption}
+                  onChange={(v) => updateEsgFlag('antiCorruption', v)}
+                  label="Anti-corruption policy"
+                  hint="Written ethics and anti-bribery policy."
+                />
+                <Toggle
+                  checked={esg.grievance}
+                  onChange={(v) => updateEsgFlag('grievance', v)}
+                  label="Grievance mechanism"
+                  hint="A channel for workers and communities to raise issues."
+                />
+                <Toggle
+                  checked={esg.boardClimate}
+                  onChange={(v) => updateEsgFlag('boardClimate', v)}
+                  label="Board owns climate oversight"
+                  hint="A named board owner for climate and ESG."
+                />
+              </div>
+              <p className="mt-3 text-[11.5px] leading-relaxed text-[#64748b]">
+                These fields feed the ESG snapshot on the Overview and the ESG
+                block in the report. They are your own declarations and are
+                labelled as such wherever they appear.
+              </p>
+            </section>
           </div>
 
           {error && (
@@ -375,14 +558,22 @@ export function Company() {
 
           <footer className="flex flex-wrap items-center gap-4 border-t border-line bg-[#fbfcfe] px-5 py-4 sm:px-6">
             <p className="text-[12px] font-medium text-[#5b6b82]">
-              Saved to your workspace immediately.
+              {editing
+                ? 'Changes apply across the workspace immediately.'
+                : 'Saved to your workspace immediately.'}
             </p>
+            {saved && (
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-jade">
+                <Check size={13} strokeWidth={2.6} />
+                Profile saved
+              </span>
+            )}
             <button
               type="submit"
               disabled={submitting}
               className="btn btn-primary ml-auto"
             >
-              {submitting ? 'Saving…' : 'Continue to upload'}
+              {submitting ? 'Saving…' : editing ? 'Save changes' : 'Continue to upload'}
               {!submitting && <ArrowRight size={15} />}
             </button>
           </footer>

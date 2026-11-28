@@ -26,6 +26,17 @@ const schema = new mongoose.Schema(
     exportShare: { type: Number, default: 0, min: 0, max: 100 },
     exportDestination: { type: String, default: "" },
     powerTariff: { type: Number, required: true },
+    // Self-declared ESG inputs (not verified). The "E" pillar is computed
+    // separately from the carbon baseline; this block powers "S" and "G".
+    esg: {
+      womenWorkforce: Number,
+      safetyIncidents: Number,
+      localSourcing: Number,
+      esgPolicy: Boolean,
+      antiCorruption: Boolean,
+      grievance: Boolean,
+      boardClimate: Boolean,
+    },
   },
   { timestamps: true }
 );

@@ -7,10 +7,12 @@ import {
   Factory,
   Gauge,
   Globe2,
+  Recycle,
 } from 'lucide-react'
 import { PageHeader, Panel, Stat, Bar, BenchmarkGauge } from '../components/ui'
 import { getBaseline } from '../lib/api'
 import { inr, tonnes } from '../lib/format'
+import { computeCircular } from '../lib/circular'
 import { DEMO_BASELINE, DEMO_COMPANY, useSession } from '../lib/session'
 import type { EvidenceEntry } from '../lib/types'
 
@@ -48,6 +50,7 @@ export function BaselinePage() {
   const scope2Pct = Math.round(
     (activeBaseline.scope2 / activeBaseline.totalEmissions) * 100,
   )
+  const circular = computeCircular(activeCompany)
 
   return (
     <>
@@ -343,6 +346,49 @@ export function BaselinePage() {
                 ? 'Below the sector median. That is a selling point with buyers — and it still leaves abatement on the table.'
                 : 'Above the sector median. Buyers comparing suppliers will notice, and CBAM exposure scales with this number.'}
             </p>
+          </Panel>
+
+          <Panel
+            title="Circular loop"
+            meta={`${circular.loop.currentPct}% → ${circular.loop.potentialPct}%`}
+            action={<Recycle size={13} className="text-[#64748b]" />}
+          >
+            <div className="flex items-baseline justify-between gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-[0.07em] text-[#5b6b82]">
+                Material kept in the loop
+              </span>
+              <span className="num text-[12px] font-semibold text-fg">
+                {circular.loop.currentPct}%
+              </span>
+            </div>
+            <div className="mt-2">
+              <Bar value={circular.loop.currentPct} max={100} tone="jade" height={6} />
+            </div>
+            <dl className="mt-3 grid grid-cols-2 gap-2">
+              <div className="rounded-[8px] border border-line bg-[#fbfcfe] px-3 py-2.5">
+                <dt className="text-[10px] font-bold uppercase tracking-[0.05em] text-[#5b6b82]">
+                  Reused in-house
+                </dt>
+                <dd className="num mt-1 text-[13.5px] font-semibold text-fg">
+                  {tonnes(circular.loop.reusedTonnes)} t
+                </dd>
+              </div>
+              <div className="rounded-[8px] border border-line bg-[#fbfcfe] px-3 py-2.5">
+                <dt className="text-[10px] font-bold uppercase tracking-[0.05em] text-[#5b6b82]">
+                  Surplus
+                </dt>
+                <dd className="num mt-1 text-[13.5px] font-semibold text-fg">
+                  {tonnes(circular.loop.surplusTonnes)} t
+                </dd>
+              </div>
+            </dl>
+            <button
+              onClick={() => navigate('/circular')}
+              className="mt-3 flex w-full items-center justify-between rounded-[7px] border border-line px-3 py-2 text-[12px] font-semibold text-fg transition-colors hover:border-line-strong hover:bg-elevated"
+            >
+              <span>Open circular economy</span>
+              <ArrowRight size={13} className="text-[#5b6b82]" />
+            </button>
           </Panel>
 
           <div className="rounded-[12px] border border-[#f0e2b6] bg-[#fffbeb] p-5 shadow-[0_1px_2px_rgba(10,18,34,0.03)]">

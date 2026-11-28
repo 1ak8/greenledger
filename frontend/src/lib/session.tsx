@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { getDemoWorkspace } from './api'
+import { useAuth } from './auth'
 import type { Baseline, Company } from './types'
 
 export const DEMO_COMPANY: Company = {
@@ -14,6 +15,15 @@ export const DEMO_COMPANY: Company = {
   exportShare: 20,
   exportDestination: 'Germany',
   powerTariff: 8,
+  esg: {
+    womenWorkforce: 22,
+    safetyIncidents: 1,
+    localSourcing: 55,
+    esgPolicy: true,
+    antiCorruption: true,
+    grievance: true,
+    boardClimate: false,
+  },
 }
 
 export const DEMO_BASELINE: Baseline = {
@@ -105,8 +115,22 @@ function read<T>(key: string): T | null {
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [company, setCompany] = useState<Company | null>(() => read(COMPANY_KEY) || DEMO_COMPANY)
+  const { company: authCompany, user } = useAuth()
+  const [company, setCompany] = useState<Company | null>(
+    () => authCompany || read(COMPANY_KEY) || DEMO_COMPANY,
+  )
   const [baseline, setBaseline] = useState<Baseline | null>(() => read(BASELINE_KEY) || DEMO_BASELINE)
+
+  // A signed-in account always owns the workspace.
+  const authCompanyId = authCompany?._id
+  useEffect(() => {
+    if (authCompany) {
+      setCompany((prev) => (prev?._id === authCompany._id ? prev : authCompany))
+      setBaseline(null)
+    }
+  }, [authCompanyId])
+
+  // Demo mode keeps whatever demo workspace is already loaded.
 
   useEffect(() => {
     try {
@@ -126,8 +150,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [baseline])
 
-  // Sync with live backend demo on mount if on demo or initial load
+  // Sync with live backend demo on mount — only for unauthenticated/demo sessions.
   useEffect(() => {
+    if (user) return
     let alive = true
     getDemoWorkspace()
       .then((data) => {

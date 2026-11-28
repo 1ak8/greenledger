@@ -2,17 +2,23 @@ import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
   Activity,
+  AlertTriangle,
+  Bell,
   Building2,
   ChevronRight,
   FileText,
   Files,
   LayoutDashboard,
   Library,
+  LogOut,
   Menu,
+  Recycle,
   SlidersHorizontal,
   X,
 } from 'lucide-react'
 import { API_BASE } from '../lib/api'
+import { useAlerts } from '../lib/alerts'
+import { useAuth } from '../lib/auth'
 import { useSession } from '../lib/session'
 
 const NAV = [
@@ -21,6 +27,7 @@ const NAV = [
   { to: '/upload', label: 'Documents', icon: Files },
   { to: '/baseline', label: 'Baseline', icon: Activity },
   { to: '/simulate', label: 'Simulation', icon: SlidersHorizontal },
+  { to: '/circular', label: 'Circular economy', icon: Recycle },
   { to: '/library', label: 'Intervention library', icon: Library },
   { to: '/report', label: 'Report', icon: FileText },
 ]
@@ -77,13 +84,24 @@ function Brand() {
 
 export function AppShell() {
   const { company, reset, loadDemo } = useSession()
+  const { user, isDemo, signOut } = useAuth()
+  const { visible: alerts, count: alertCount, dismissedCount, dismiss, restoreAll } = useAlerts()
   const location = useLocation()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
+  const [alertsOpen, setAlertsOpen] = useState(false)
   const [store, setStore] = useState<'file' | 'mongodb' | null>(null)
+
+  const initials = (user?.name || company?.name || 'GL')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('')
 
   useEffect(() => {
     setOpen(false)
+    setAlertsOpen(false)
   }, [location.pathname])
 
   useEffect(() => {
@@ -186,6 +204,60 @@ export function AppShell() {
         </nav>
 
         <div className="border-t border-[#dde4ee] p-3">
+          {user && (
+            <div className="mb-2 flex items-center gap-2.5 rounded-[9px] border border-[#dde4ee] bg-white px-2.5 py-2">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#0b1324] text-[11px] font-bold text-white">
+                {user.avatarUrl ? (
+                  <img
+                    src={user.avatarUrl}
+                    alt=""
+                    className="h-full w-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  initials
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[12.5px] font-bold leading-tight text-fg">
+                  {user.name}
+                </p>
+                <p className="mt-0.5 truncate text-[11px] font-medium text-[#64748b]">
+                  {user.email}
+                </p>
+              </div>
+              <button
+                onClick={() => {
+                  signOut()
+                  navigate('/auth')
+                }}
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px] text-[#64748b] transition-colors hover:bg-[#fdf2f2] hover:text-red"
+                title="Sign out"
+                aria-label="Sign out"
+              >
+                <LogOut size={14} />
+              </button>
+            </div>
+          )}
+
+          {isDemo && !user && (
+            <div className="mb-2 flex items-center gap-2 rounded-[8px] border border-[#f0e2c8] bg-[#fffaf0] px-2.5 py-1.5">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#d97706]" />
+              <span className="text-[11px] font-bold text-[#92400e]">
+                Demo mode
+              </span>
+              <button
+                onClick={() => {
+                  signOut()
+                  navigate('/auth')
+                }}
+                className="ml-auto text-[11px] font-semibold text-[#92400e] underline-offset-2 hover:underline"
+              >
+                Exit
+              </button>
+            </div>
+          )}
+
           {company ? (
             <div className="rounded-[10px] border border-[#dde4ee] bg-white p-3.5 shadow-[0_2px_8px_rgba(10,18,34,0.04)]">
               <div className="flex items-start gap-2.5">
@@ -203,22 +275,33 @@ export function AppShell() {
                 </div>
               </div>
               <div className="mt-3 flex items-center gap-1 border-t border-line pt-2.5">
-                <button
-                  onClick={() => loadDemo()}
-                  className="rounded-[5px] px-2 py-1 text-[11.5px] font-bold text-jade transition-colors hover:bg-[#eaf7ee]"
-                >
-                  Load demo
-                </button>
-                <span className="h-3 w-px bg-line" aria-hidden="true" />
-                <button
-                  onClick={() => {
-                    reset()
-                    navigate('/company')
-                  }}
-                  className="rounded-[5px] px-2 py-1 text-[11.5px] font-semibold text-[#64748b] transition-colors hover:bg-elevated hover:text-fg"
-                >
-                  Switch
-                </button>
+                {user ? (
+                  <button
+                    onClick={() => navigate('/company')}
+                    className="rounded-[5px] px-2 py-1 text-[11.5px] font-bold text-jade transition-colors hover:bg-[#eaf7ee]"
+                  >
+                    Company profile
+                  </button>
+                ) : (
+                  <>
+                    <button
+                      onClick={() => loadDemo()}
+                      className="rounded-[5px] px-2 py-1 text-[11.5px] font-bold text-jade transition-colors hover:bg-[#eaf7ee]"
+                    >
+                      Load demo
+                    </button>
+                    <span className="h-3 w-px bg-line" aria-hidden="true" />
+                    <button
+                      onClick={() => {
+                        reset()
+                        navigate('/company')
+                      }}
+                      className="rounded-[5px] px-2 py-1 text-[11.5px] font-semibold text-[#64748b] transition-colors hover:bg-elevated hover:text-fg"
+                    >
+                      Switch
+                    </button>
+                  </>
+                )}
                 <span className="ml-auto font-mono text-[10px] font-medium text-[#64748b]">
                   FY26
                 </span>
@@ -285,6 +368,23 @@ export function AppShell() {
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
+            <button
+              onClick={() => setAlertsOpen(true)}
+              className="relative flex h-8 w-8 items-center justify-center rounded-[7px] border border-line bg-white text-fg-dim transition-colors hover:bg-elevated hover:text-fg"
+              aria-label={
+                alertCount > 0
+                  ? `Open alerts, ${alertCount} critical`
+                  : 'Open alerts'
+              }
+              title="Alerts"
+            >
+              <Bell size={15} strokeWidth={2} />
+              {alertCount > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 flex h-[17px] min-w-[17px] items-center justify-center rounded-full bg-[#dc2626] px-1 text-[9.5px] font-bold leading-none text-white ring-2 ring-white">
+                  {alertCount}
+                </span>
+              )}
+            </button>
             {company && (
               <span className="num hidden text-[12.5px] font-semibold text-[#52627a] lg:inline">
                 {company.annualProduction.toLocaleString('en-IN')}{' '}
@@ -325,6 +425,114 @@ export function AppShell() {
           </div>
         </main>
       </div>
+
+      {alertsOpen && (
+        <>
+          <button
+            aria-label="Close alerts"
+            onClick={() => setAlertsOpen(false)}
+            className="fixed inset-0 z-40 bg-[#0a1222]/40 backdrop-blur-[2px]"
+          />
+          <aside
+            role="dialog"
+            aria-label="Alerts"
+            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-[420px] flex-col border-l border-line bg-white shadow-[-24px_0_64px_-24px_rgba(10,18,34,0.35)]"
+          >
+            <div className="flex h-16 shrink-0 items-center gap-3 border-b border-line px-5">
+              <span className="flex h-8 w-8 items-center justify-center rounded-[8px] border border-[#f3d6d6] bg-[#fef5f5] text-[#b91c1c]">
+                <AlertTriangle size={15} strokeWidth={2.1} />
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] font-bold leading-tight text-fg">
+                  Alerts
+                </p>
+                <p className="mt-0.5 text-[11.5px] font-medium text-[#64748b]">
+                  {alertCount > 0
+                    ? `${alertCount} critical issue${alertCount > 1 ? 's' : ''} need attention`
+                    : 'No critical issues right now'}
+                </p>
+              </div>
+              <button
+                onClick={() => setAlertsOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-[7px] text-fg-dim transition-colors hover:bg-elevated hover:text-fg"
+                aria-label="Close alerts"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto">
+              {alerts.length === 0 ? (
+                <div className="flex h-full flex-col items-center justify-center px-8 text-center">
+                  <span className="flex h-12 w-12 items-center justify-center rounded-full border border-[#d4ebdc] bg-[#f2fbf5] text-jade">
+                    <Activity size={20} strokeWidth={1.9} />
+                  </span>
+                  <p className="mt-4 text-[13.5px] font-bold text-fg">
+                    All clear
+                  </p>
+                  <p className="mt-1.5 max-w-[32ch] text-[12.5px] leading-relaxed text-[#64748b]">
+                    No critical alerts on this workspace. Your baseline and
+                    plan are within range.
+                  </p>
+                </div>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {alerts.map((alert) => (
+                    <li key={alert.id} className="px-5 py-4">
+                      <div className="flex items-start gap-3">
+                        <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[#f3d6d6] bg-[#fef5f5] text-[#b91c1c]">
+                          <AlertTriangle size={13.5} strokeWidth={2.2} />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[12.5px] font-bold text-fg">
+                            {alert.title}
+                          </p>
+                          <p className="mt-1 text-[12.5px] leading-relaxed text-[#5b6b82]">
+                            {alert.body}
+                          </p>
+                          <div className="mt-2.5 flex items-center gap-3">
+                            {alert.action && (
+                              <button
+                                onClick={() => {
+                                  setAlertsOpen(false)
+                                  navigate(alert.action!.to)
+                                }}
+                                className="text-[12px] font-bold text-forge hover:underline"
+                              >
+                                {alert.action.label}
+                              </button>
+                            )}
+                            <button
+                              onClick={() => dismiss(alert)}
+                              className="ml-auto text-[11.5px] font-semibold text-[#64748b] transition-colors hover:text-fg"
+                            >
+                              Dismiss
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="flex shrink-0 items-center justify-between gap-3 border-t border-line bg-[#fbfcfe] px-5 py-3">
+              <span className="text-[11px] font-medium text-[#64748b]">
+                Critical only · recalculated from live figures
+              </span>
+              {dismissedCount > 0 && (
+                <button
+                  onClick={restoreAll}
+                  className="text-[11.5px] font-semibold text-jade hover:underline"
+                >
+                  Restore dismissed
+                </button>
+              )}
+            </div>
+          </aside>
+        </>
+      )}
     </div>
   )
 }

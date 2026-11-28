@@ -14,6 +14,19 @@ const extractedItemSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const validationSchema = new mongoose.Schema(
+  {
+    status: { type: String, enum: ["ok", "needs_review"], default: "ok" },
+    code: String, // unreadable | mismatch | out_of_range | missing_field | null
+    reason: String,
+    issues: [String],
+    detectedType: String,
+    engine: String, // "ai" | "rules"
+    confidence: Number,
+  },
+  { _id: false }
+);
+
 const schema = new mongoose.Schema(
   {
     companyId: { type: mongoose.Schema.Types.ObjectId, ref: "Company", required: true },
@@ -25,9 +38,10 @@ const schema = new mongoose.Schema(
     originalName: String,
     filePath: String,
     extractedData: [extractedItemSchema],
+    validation: { type: validationSchema, default: () => ({}) },
     status: {
       type: String,
-      enum: ["pending", "extracted", "reviewed", "failed"],
+      enum: ["pending", "extracted", "reviewed", "failed", "needs_review"],
       default: "pending",
     },
   },
