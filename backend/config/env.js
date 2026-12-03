@@ -5,6 +5,10 @@ module.exports = {
   PORT: process.env.PORT || 5000,
   MONGODB_URI: process.env.MONGODB_URI || "mongodb://localhost:27017/carbontwin",
   GEMINI_API_KEY: process.env.GEMINI_API_KEY || "",
+  // Mock extraction is an explicit offline-demo mode. Off by default so a
+  // deployment without a Gemini key never accepts an unverified document.
+  ALLOW_MOCK_UPLOADS:
+    String(process.env.ALLOW_MOCK_UPLOADS || "").toLowerCase() === "true",
   JWT_SECRET: process.env.JWT_SECRET || "carbontwin_secret",
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || "",
   CORS_ORIGINS:

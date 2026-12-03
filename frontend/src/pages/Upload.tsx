@@ -104,7 +104,13 @@ const EXPECTED_FIELDS: Record<FileKind, string[]> = {
 const REVIEW_LABEL: Record<string, string> = {
   unreadable: 'Value could not be read',
   mismatch: 'Wrong document',
+  low_confidence: 'Not confident enough',
   out_of_range: 'Value out of range',
+  wrong_unit: 'Wrong unit',
+  missing_period: 'Billing period missing',
+  duplicate_period: 'Duplicate period',
+  name_mismatch: 'Name does not match',
+  state_mismatch: 'State does not match',
   missing_field: 'Expected field missing',
   ai_unavailable: 'AI could not read this file',
 }

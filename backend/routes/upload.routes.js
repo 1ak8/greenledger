@@ -12,6 +12,9 @@ const { resolveCompanyId } = require("../services/companyResolver");
 const uploadDir = path.resolve(UPLOAD_DIR);
 if (!fs.existsSync(uploadDir)) fs.mkdirSync(uploadDir, { recursive: true });
 
+const ALLOWED_TYPES = new Set(["electricity", "fuel", "production"]);
+const ALLOWED_EXT = new Set([".pdf", ".png", ".jpg", ".jpeg", ".webp"]);
+
 const storage = multer.diskStorage({
   destination: (req, file, cb) => cb(null, uploadDir),
   filename: (req, file, cb) => cb(null, `${Date.now()}_${file.originalname}`),
@@ -26,6 +29,21 @@ router.post("/", upload.single("file"), async (req, res, next) => {
   try {
     let { companyId, fileType } = req.body;
     if (!companyId || !fileType) return res.status(400).json({ error: "companyId and fileType required" });
+
+    if (!ALLOWED_TYPES.has(fileType)) {
+      if (req.file && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+      return res.status(400).json({ error: "Unknown document type." });
+    }
+    if (!req.file) {
+      return res.status(400).json({ error: "No file received." });
+    }
+    const ext = path.extname(req.file.originalname || "").toLowerCase();
+    if (!ALLOWED_EXT.has(ext)) {
+      if (fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
+      return res
+        .status(400)
+        .json({ error: "Only PDF, PNG, JPG or WEBP documents are accepted." });
+    }
 
     companyId = await resolveCompanyId(companyId);
     const result = await processUpload(companyId, fileType, req.file.path, req.file.originalname);

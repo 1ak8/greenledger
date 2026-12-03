@@ -18,28 +18,36 @@ const MODEL_FALLBACKS = [
 ];
 
 const ANALYSIS_PROMPT = `You are a strict document reviewer for an Indian industrial carbon accounting tool.
-You receive ONE uploaded document and the slot it was uploaded into, and you must decide whether the document truly belongs in that slot, whether it is readable, and extract its values.
+You receive ONE uploaded file and the slot it was uploaded into. Decide whether the file really is that document, whether it is readable, and only then extract values.
 
-Valid slots:
-- "electricity": an electricity bill / power consumption statement -> field "electricity_consumed", unit kWh
-- "fuel": a fuel invoice or receipt -> fields: diesel, furnace_oil, natural_gas, coal, pet_coke, lpg, biomass_briquette
-- "production": a production / output register -> field "production", unit tonnes
+Valid slots and the evidence REQUIRED before you accept one:
+- "electricity": an electricity bill or power consumption statement. You must see a utility/biller name, a consumer/meter reference, a billing period, and units consumed (kWh). Item field must be "electricity_consumed", unit "kWh".
+- "fuel": a fuel invoice, delivery challan or receipt. You must see a supplier, the fuel type, and a quantity with its unit. Item field must be one of: diesel, furnace_oil, natural_gas, coal, pet_coke, lpg, biomass_briquette.
+- "production": a production or output register. You must see a plant/unit reference, a date or period, and a produced quantity. Item field must be "production", unit "tonnes".
+
+Use those exact field names in "items" — never a human label such as "Energy Consumed".
 
 Return ONLY this JSON object, no markdown, no explanation:
 {
   "document_type": "electricity" | "fuel" | "production" | "other",
+  "document_kind": "electricity_bill" | "fuel_invoice" | "production_register" | "salary_slip" | "purchase_invoice" | "id_card" | "screenshot" | "photo" | "other",
+  "belongs_to_slot": true | false,
   "readable": true | false,
   "confidence": <number between 0 and 1>,
+  "consumer_name": "<name printed on the document, or empty string>",
+  "site_state": "<Indian state printed on the document, or empty string>",
   "issues": ["short plain-English problem, if any"],
+  "evidence": ["short visible text that proves the document type"],
   "items": [ { "field": "...", "value": <number>, "unit": "...", "period": "YYYY-MM" } ]
 }
 
-Rules:
-- If the document is clearly NOT one of the three slots (a salary slip, an unrelated purchase invoice, a blank page, a photo of something else), set document_type "other", readable false, items [] and explain in issues.
-- If it is readable but its real type differs from the expected slot, set document_type to the real type, keep the items you found, and add an issue saying it is the wrong document for this slot.
-- If a value is missing, negative or physically implausible for the field, add an issue.
-- If the text cannot be read at all, set readable false and items [].
-- Convert quantities to standard units (kWh, litres, kg, m3, tonnes). If a period is unclear, use the document date.`;
+Hard rules:
+- belongs_to_slot is true ONLY when every required piece of evidence above is visible AND document_type equals the upload slot.
+- A random photo, logo, screenshot of a dashboard, blank page, salary slip, ID card, purchase order, quotation, tax return or any unrelated document: set belongs_to_slot false, document_type "other", readable false, items [] and explain in issues.
+- Never invent or guess a value. If a number is not clearly printed, leave it out and lower confidence.
+- If the file is readable but belongs to a different slot, set belongs_to_slot false, document_type to the real type, keep any items you genuinely found, and say it is the wrong document.
+- confidence must be 0.4 or lower whenever any doubt exists about type, readability or the value.
+- Convert quantities to standard units (kWh, litres, kg, m3, tonnes). Use the printed billing/consumption period, not today's date.`;
 
 function mimeFor(filePath) {
   const ext = path.extname(filePath).toLowerCase();
@@ -163,10 +171,18 @@ async function analyzeFromFile(filePath, fileType) {
     return {
       items: Array.isArray(parsed.items) ? parsed.items : [],
       detectedType: parsed.document_type || "other",
-      readable: parsed.readable !== false,
+      documentKind: parsed.document_kind || "other",
+      // Fail closed: only an explicit true counts, and readable must be true.
+      belongsToSlot: parsed.belongs_to_slot === true,
+      readable: parsed.readable === true,
+      consumerName: parsed.consumer_name || "",
+      siteState: parsed.site_state || "",
+      evidence: Array.isArray(parsed.evidence)
+        ? parsed.evidence.filter(Boolean)
+        : [],
       issues: Array.isArray(parsed.issues) ? parsed.issues.filter(Boolean) : [],
       confidence:
-        typeof parsed.confidence === "number" ? parsed.confidence : 0.8,
+        typeof parsed.confidence === "number" ? parsed.confidence : 0,
     };
   } catch (err) {
     console.error("Gemini analysis error:", err.message);
