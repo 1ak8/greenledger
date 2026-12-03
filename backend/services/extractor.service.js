@@ -123,12 +123,16 @@ async function processUpload(companyId, fileType, filePath, originalName) {
     ? {
         status: "needs_review",
         code: "ai_unavailable",
-        reason: "The AI could not read this file. Retry or enter the value by hand.",
+        reason: GEMINI_API_KEY
+          ? "The AI could not read this file. Retry or enter the value by hand."
+          : "AI verification is not configured on this server, so this file was held back.",
         issues: [
-          "AI analysis failed: the document was not processed. No value was added to the baseline.",
+          GEMINI_API_KEY
+            ? "AI analysis failed: the document was not processed. No value was added to the baseline."
+            : "AI verification is unavailable. No value was added to the baseline.",
         ],
         detectedType: fileType,
-        engine: "ai",
+        engine: GEMINI_API_KEY ? "ai" : "config",
         confidence: 0,
       }
     : validateExtraction({

@@ -452,7 +452,11 @@ export function Upload() {
                       <Badge>{REVIEW_LABEL[u.validation?.code ?? ''] ?? 'Needs review'}</Badge>
                       {u.validation?.engine && (
                         <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-[#94a3b8]">
-                          checked by {u.validation.engine === 'ai' ? 'AI' : 'rules'}
+                          {u.validation.engine === 'ai'
+                            ? 'checked by AI'
+                            : u.validation.engine === 'config'
+                              ? 'AI not configured'
+                              : 'checked by rules'}
                         </span>
                       )}
                     </div>
