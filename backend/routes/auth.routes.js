@@ -49,9 +49,6 @@ const STATES = [
   "Goa",
   "Delhi",
   "Bihar",
-  "Assam",
-  "Uttarakhand",
-  "Himachal Pradesh",
 ];
 
 function badRequest(res, message) {

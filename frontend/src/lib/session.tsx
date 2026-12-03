@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+﻿import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { getDemoWorkspace } from './api'
 import { useAuth } from './auth'
 import type { Baseline, Company } from './types'
@@ -39,53 +39,53 @@ export const DEMO_BASELINE: Baseline = {
   euCarbonPrice: 70,
   evidenceTrail: [
     {
-      figure: 'Electricity 7,85,675 kWh · 2026-11 × 0.88 tCO₂e/MWh',
+      figure: 'Electricity 7,85,675 kWh Â· 2026-11 Ã— 0.88 tCOâ‚‚e/MWh',
       value: 4148.36,
-      unit: 'tCO₂e',
-      emissionFactorId: 'CEA_v20_National_Grid_2024',
-      calculation: '7,85,675 kWh × 0.88 / 1,000 × 6 months',
+      unit: 'tCOâ‚‚e',
+      emissionFactorId: 'CEA_v19_National_Grid_2024',
+      calculation: '7,85,675 kWh Ã— 0.88 / 1,000 Ã— 6 months',
     },
     {
-      figure: 'Electricity 7,85,675 kWh · 2026-10 × 0.88 tCO₂e/MWh',
+      figure: 'Electricity 7,85,675 kWh Â· 2026-10 Ã— 0.88 tCOâ‚‚e/MWh',
       value: 4148.36,
-      unit: 'tCO₂e',
-      emissionFactorId: 'CEA_v20_National_Grid_2024',
-      calculation: '7,85,675 kWh × 0.88 / 1,000 × 6 months',
+      unit: 'tCOâ‚‚e',
+      emissionFactorId: 'CEA_v19_National_Grid_2024',
+      calculation: '7,85,675 kWh Ã— 0.88 / 1,000 Ã— 6 months',
     },
     {
-      figure: 'Coal 1,08,333 kg · 2026-11 × 2.42 kgCO₂e/kg',
+      figure: 'Coal 1,08,333 kg Â· 2026-11 Ã— 2.42 kgCOâ‚‚e/kg',
       value: 1573.0,
-      unit: 'tCO₂e',
+      unit: 'tCOâ‚‚e',
       emissionFactorId: 'IPCC_2006_SubBituminous_Coal',
-      calculation: '1,08,333 kg × 2.42 / 1,000 × 6 months',
+      calculation: '1,08,333 kg Ã— 2.42 / 1,000 Ã— 6 months',
     },
     {
-      figure: 'Coal 1,08,333 kg · 2026-10 × 2.42 kgCO₂e/kg',
+      figure: 'Coal 1,08,333 kg Â· 2026-10 Ã— 2.42 kgCOâ‚‚e/kg',
       value: 1573.0,
-      unit: 'tCO₂e',
+      unit: 'tCOâ‚‚e',
       emissionFactorId: 'IPCC_2006_SubBituminous_Coal',
-      calculation: '1,08,333 kg × 2.42 / 1,000 × 6 months',
+      calculation: '1,08,333 kg Ã— 2.42 / 1,000 Ã— 6 months',
     },
     {
-      figure: 'Diesel 8,000 litre · 2026-11 × 2.68 kgCO₂e/litre',
+      figure: 'Diesel 8,000 litre Â· 2026-11 Ã— 2.68 kgCOâ‚‚e/litre',
       value: 128.64,
-      unit: 'tCO₂e',
+      unit: 'tCOâ‚‚e',
       emissionFactorId: 'IPCC_2006_Gas_Diesel_Oil',
-      calculation: '8,000 L × 2.68 / 1,000 × 6 months',
+      calculation: '8,000 L Ã— 2.68 / 1,000 Ã— 6 months',
     },
     {
-      figure: 'Diesel 8,000 litre · 2026-10 × 2.68 kgCO₂e/litre',
+      figure: 'Diesel 8,000 litre Â· 2026-10 Ã— 2.68 kgCOâ‚‚e/litre',
       value: 128.64,
-      unit: 'tCO₂e',
+      unit: 'tCOâ‚‚e',
       emissionFactorId: 'IPCC_2006_Gas_Diesel_Oil',
-      calculation: '8,000 L × 2.68 / 1,000 × 6 months',
+      calculation: '8,000 L Ã— 2.68 / 1,000 Ã— 6 months',
     },
     {
-      figure: 'Process 18,000 t × 0.45 tCO₂e/t',
+      figure: 'Process 18,000 t Ã— 0.45 tCOâ‚‚e/t',
       value: 8100.0,
-      unit: 'tCO₂e',
+      unit: 'tCOâ‚‚e',
       emissionFactorId: 'IPCC_2006_EAF_Steel_Direct',
-      calculation: '18,000 t × 0.45',
+      calculation: '18,000 t Ã— 0.45',
     },
   ],
 }
@@ -150,7 +150,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, [baseline])
 
-  // Sync with live backend demo on mount — only for unauthenticated/demo sessions.
+  // Sync with live backend demo on mount â€” only for unauthenticated/demo sessions.
   useEffect(() => {
     if (user) return
     let alive = true
@@ -233,3 +233,4 @@ export function useSession() {
   if (!ctx) throw new Error('useSession must be used inside SessionProvider')
   return ctx
 }
+

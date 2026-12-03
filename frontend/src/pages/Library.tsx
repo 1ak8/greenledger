@@ -147,7 +147,7 @@ export function LibraryPage() {
           label="Catalogue options"
           value={String(items.length)}
           unit="measures"
-          hint={`Verified for ${sectorLabel}`}
+          hint={`Catalogue for ${sectorLabel}`}
           tone="muted"
           icon={<Layers size={14} />}
         />

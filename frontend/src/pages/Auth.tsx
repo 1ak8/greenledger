@@ -88,9 +88,6 @@ const STATES = [
   'Goa',
   'Delhi',
   'Bihar',
-  'Assam',
-  'Uttarakhand',
-  'Himachal Pradesh',
 ]
 
 const STEPS = [
@@ -514,7 +511,7 @@ export function AuthPage() {
             </h1>
 
             <p className="mt-5 max-w-[54ch] text-[15px] leading-relaxed text-fg-dim sm:text-[16px]">
-              Turn the bills your factory already has into a product-level carbon
+              Turn the bills your factory already has into a plant-level carbon
               baseline — then rank green investment by rupees saved per tonne
               abated.
             </p>
@@ -904,7 +901,7 @@ export function AuthPage() {
                     id="factory-production"
                     label="Annual production"
                     icon={<Factory size={12} />}
-                    hint="Sets product-level intensity."
+                    hint="Sets plant intensity."
                     className="sm:col-span-2 lg:col-span-2"
                   >
                     <div className="grid grid-cols-[1fr_100px] gap-2">

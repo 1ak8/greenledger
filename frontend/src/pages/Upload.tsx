@@ -106,6 +106,7 @@ const REVIEW_LABEL: Record<string, string> = {
   mismatch: 'Wrong document',
   out_of_range: 'Value out of range',
   missing_field: 'Expected field missing',
+  ai_unavailable: 'AI could not read this file',
 }
 
 type Draft = { field: string; value: string; unit: string; period: string }
@@ -289,9 +290,9 @@ export function Upload() {
         description="Three document types. Every extracted line keeps a link back to the file it came from — that link is what makes the report defensible."
         action={
           <div className="text-right">
-            <div className="eyebrow">Documents linked</div>
+            <div className="eyebrow">Document types covered</div>
             <div className="num mt-1 text-[26px] font-semibold leading-none text-fg">
-              {uploads.length}
+              {covered}
               <span className="text-[15px] font-medium text-[#64748b]">/3</span>
             </div>
           </div>

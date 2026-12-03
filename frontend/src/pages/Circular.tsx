@@ -53,7 +53,7 @@ export function Circular() {
     <>
       <PageHeader
         title="Circular economy"
-        description="Keep material in the loop before it becomes waste. Reuse your own scrap first, sell what you cannot use, and buy recovered material instead of virgin."
+        description="Keep material in the loop before it becomes waste. Reuse your own scrap first, sell what you cannot use, and buy recovered material instead of new material."
         meta={
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="pill">
@@ -370,11 +370,11 @@ export function Circular() {
                       <span>{tonnes(b.tonnes)} t</span>
                       <span className="text-[#cbd5e1]">·</span>
                       <span className="line-through">
-                        ₹{b.virginCostPerTonne.toLocaleString('en-IN')}/t
+                        new ₹{b.virginCostPerTonne.toLocaleString('en-IN')}/t
                       </span>
                       <ArrowRight size={10} />
                       <span className="font-semibold text-fg">
-                        ₹{b.recoveredCostPerTonne.toLocaleString('en-IN')}/t
+                        recovered ₹{b.recoveredCostPerTonne.toLocaleString('en-IN')}/t
                       </span>
                     </div>
                     {b.bestSupplier && (

@@ -5,6 +5,7 @@ const path = require("path");
 const fs = require("fs");
 const { UPLOAD_DIR, MAX_UPLOAD_MB } = require("../config/env");
 const { processUpload } = require("../services/extractor.service");
+const { computeBaseline } = require("../services/emissions.service");
 const Upload = require("../models/Upload.model");
 const { resolveCompanyId } = require("../services/companyResolver");
 
@@ -28,6 +29,12 @@ router.post("/", upload.single("file"), async (req, res, next) => {
 
     companyId = await resolveCompanyId(companyId);
     const result = await processUpload(companyId, fileType, req.file.path, req.file.originalname);
+    // Keep the overview live: any accepted document immediately refreshes the
+    // baseline instead of waiting for a separate "build baseline" click. Wait
+    // for it so the next screen can never read the previous baseline.
+    await computeBaseline(companyId).catch((err) =>
+      console.error("Baseline refresh after upload failed:", err.message),
+    );
     res.status(201).json(result);
   } catch (err) {
     next(err);
@@ -58,6 +65,10 @@ router.put("/:id", async (req, res, next) => {
       doc.validation = req.body.validation;
     }
     await doc.save();
+    // A manual correction changes what belongs in the baseline, so refresh it.
+    await computeBaseline(doc.companyId).catch((err) =>
+      console.error("Baseline refresh after edit failed:", err.message),
+    );
     res.json(doc);
   } catch (err) {
     next(err);

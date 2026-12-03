@@ -114,7 +114,7 @@ export function Dashboard() {
       <>
         <PageHeader
           title="Overview"
-          description="Green Ledger turns utility bills into a product-level carbon baseline, then ranks green investment by rupees saved per tonne abated."
+          description="Green Ledger turns utility bills into a plant-level carbon baseline, then ranks green investment by rupees saved per tonne abated."
         />
         <div className="card overflow-hidden">
           <div className="grid lg:grid-cols-[1.08fr_0.92fr]">
@@ -692,6 +692,25 @@ export function Dashboard() {
                   </div>
                 </div>
               </Panel>
+
+              <div className="rounded-[12px] border border-[#d9e5fe] bg-[#f4f8ff] p-5 shadow-[0_1px_2px_rgba(10,18,34,0.03)]">
+                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[#1e40af]">
+                  <Globe2 size={13} />
+                  Embedded in exports
+                </div>
+                <div className="mt-2.5 flex items-baseline gap-1.5">
+                  <span className="figure text-[28px] leading-none text-[#1e3a8a]">
+                    {tonnes(embedded)}
+                  </span>
+                  <span className="text-[12.5px] font-semibold text-[#1d4ed8]">
+                    tCO₂e
+                  </span>
+                </div>
+                <p className="mt-2 text-[12px] leading-relaxed text-[#3f5f9e]">
+                  Reaches your EU importer as a cost. The obligation is theirs;
+                  the data has to come from you.
+                </p>
+              </div>
             </div>
 
             <div className="min-w-0 space-y-4">
@@ -850,25 +869,6 @@ export function Dashboard() {
                     <ArrowUpRight size={11} />
                   </button>
                 </div>
-              </div>
-
-              <div className="rounded-[12px] border border-[#d9e5fe] bg-[#f4f8ff] p-5 shadow-[0_1px_2px_rgba(10,18,34,0.03)]">
-                <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.08em] text-[#1e40af]">
-                  <Globe2 size={13} />
-                  Embedded in exports
-                </div>
-                <div className="mt-2.5 flex items-baseline gap-1.5">
-                  <span className="figure text-[28px] leading-none text-[#1e3a8a]">
-                    {tonnes(embedded)}
-                  </span>
-                  <span className="text-[12.5px] font-semibold text-[#1d4ed8]">
-                    tCO₂e
-                  </span>
-                </div>
-                <p className="mt-2 text-[12px] leading-relaxed text-[#3f5f9e]">
-                  Reaches your EU importer as a cost. The obligation is theirs;
-                  the data has to come from you.
-                </p>
               </div>
 
               <Panel

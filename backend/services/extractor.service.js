@@ -1,6 +1,7 @@
 const Upload = require("../models/Upload.model");
-const { extractFromFile, analyzeFromFile } = require("./gemini.service");
+const { analyzeFromFile, generateMockData } = require("./gemini.service");
 const { validateExtraction } = require("./validate.service");
+const { GEMINI_API_KEY } = require("../config/env");
 
 const UNIT_MAP = {
   kwh: "kWh",
@@ -37,13 +38,26 @@ function normaliseUnit(value, rawUnit) {
 }
 
 async function processUpload(companyId, fileType, filePath, originalName) {
-  // Prefer the analysis call: it returns items AND a verdict on whether the
-  // document is readable and belongs in this slot. Falls back to plain
-  // extraction (or mock data) when Gemini is not configured.
+  // One analysis call only. It returns the items plus a verdict on whether the
+  // document is readable and belongs in this slot. If Gemini is configured but
+  // fails, the document is held for review instead of inventing values; mock
+  // data is used only when no API key is configured at all (offline demo).
   const analysis = await analyzeFromFile(filePath, fileType);
-  const rawItems = analysis
-    ? analysis.items
-    : await extractFromFile(filePath, fileType);
+
+  let rawItems = [];
+  let aiFailure = false;
+  if (analysis) {
+    rawItems = analysis.items;
+  } else if (!GEMINI_API_KEY) {
+    rawItems = generateMockData(fileType);
+  } else {
+    aiFailure = true;
+  }
+
+  const docConfidence =
+    analysis && typeof analysis.confidence === "number"
+      ? Math.min(1, Math.max(0, analysis.confidence))
+      : 0.9;
 
   const extractedData = rawItems.map((item) => {
     const norm = normaliseUnit(item.value, item.unit);
@@ -53,17 +67,29 @@ async function processUpload(companyId, fileType, filePath, originalName) {
       unit: norm.unit,
       period: item.period || "",
       sourceDoc: originalName,
-      confidence: 0.9,
+      confidence: docConfidence,
       manualOverride: false,
     };
   });
 
-  const validation = validateExtraction({
-    items: extractedData,
-    fileType,
-    originalName,
-    ai: analysis,
-  });
+  const validation = aiFailure
+    ? {
+        status: "needs_review",
+        code: "ai_unavailable",
+        reason: "The AI could not read this file. Retry or enter the value by hand.",
+        issues: [
+          "AI analysis failed: the document was not processed. No value was added to the baseline.",
+        ],
+        detectedType: fileType,
+        engine: "ai",
+        confidence: 0,
+      }
+    : validateExtraction({
+        items: extractedData,
+        fileType,
+        originalName,
+        ai: analysis,
+      });
 
   const upload = await Upload.create({
     companyId,

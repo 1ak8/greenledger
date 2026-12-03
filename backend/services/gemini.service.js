@@ -11,9 +11,10 @@ const path = require("path");
  * working even if one model is busy or retired.
  */
 const MODEL_FALLBACKS = [
-  "gemini-3.8-flash",
+  "gemini-3.5-flash-lite",
   "gemini-3.5-flash",
   "gemini-3.6-flash",
+  "gemini-3.8-flash",
 ];
 
 const ANALYSIS_PROMPT = `You are a strict document reviewer for an Indian industrial carbon accounting tool.
@@ -49,62 +50,87 @@ function mimeFor(filePath) {
 }
 
 /**
- * Calls Gemini once, walking the model fallback list. Returns the text of the
- * first successful response, or throws if every model fails.
+ * Calls Gemini once, racing the fallback models and returning the first
+ * successful response. Racing matters because individual models return 503
+ * "high demand" at different times; the slowest branch is aborted as soon as
+ * one model answers, so a document never waits on the whole list.
  */
-async function callGemini(parts, { timeoutMs = 45000 } = {}) {
+async function callGemini(parts, { timeoutMs = 40000 } = {}) {
   if (!GEMINI_API_KEY) return null;
-  let lastErr = null;
 
-  for (const model of MODEL_FALLBACKS) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": GEMINI_API_KEY,
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  const attempts = MODEL_FALLBACKS.map(async (model) => {
+    let lastErr = null;
+    // High-demand 503s are common and short-lived; retry the same model twice
+    // before giving up on it, while the other models keep racing.
+    for (let tryNo = 0; tryNo < 3; tryNo++) {
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": GEMINI_API_KEY,
+            },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts }],
+              generationConfig: { responseMimeType: "application/json" },
+            }),
+            signal: controller.signal,
           },
-          body: JSON.stringify({
-            contents: [{ role: "user", parts }],
-            generationConfig: { responseMimeType: "application/json" },
-          }),
-          signal: controller.signal,
-        },
-      );
-      clearTimeout(timer);
-
-      const data = await res.json().catch(() => null);
-      if (!res.ok) {
-        lastErr = new Error(
-          (data && data.error && data.error.message) || `HTTP ${res.status}`,
         );
-        continue;
+
+        const data = await res.json().catch(() => null);
+        if (!res.ok) {
+          lastErr = new Error(
+            (data && data.error && data.error.message) || `HTTP ${res.status}`,
+          );
+          const retryable = res.status === 503 || res.status === 429;
+          if (retryable && tryNo < 2) {
+            await new Promise((r) => setTimeout(r, 600 * (tryNo + 1)));
+            continue;
+          }
+          throw lastErr;
+        }
+
+        const text = (
+          (data &&
+            data.candidates &&
+            data.candidates[0] &&
+            data.candidates[0].content &&
+            data.candidates[0].content.parts) ||
+          []
+        )
+          .map((p) => p.text || "")
+          .join("");
+
+        if (!text) throw new Error("Empty response from Gemini");
+        return text;
+      } catch (err) {
+        lastErr = err;
+        if (controller.signal.aborted) throw err;
+        if (tryNo < 2 && !(err.message || "").startsWith("HTTP 4")) {
+          await new Promise((r) => setTimeout(r, 600 * (tryNo + 1)));
+          continue;
+        }
+        throw err;
       }
-
-      const text = (
-        (data &&
-          data.candidates &&
-          data.candidates[0] &&
-          data.candidates[0].content &&
-          data.candidates[0].content.parts) ||
-        []
-      )
-        .map((p) => p.text || "")
-        .join("");
-
-      if (text) return text;
-      lastErr = new Error("Empty response from Gemini");
-    } catch (err) {
-      clearTimeout(timer);
-      lastErr = err;
     }
-  }
+    throw lastErr || new Error("Gemini call failed");
+  });
 
-  throw lastErr || new Error("Gemini call failed");
+  try {
+    return await Promise.any(attempts);
+  } catch (err) {
+    const first = err && err.errors && err.errors[0];
+    throw first || err || new Error("Gemini call failed");
+  } finally {
+    clearTimeout(timer);
+    controller.abort();
+  }
 }
 
 async function extractFromFile(filePath, fileType) {

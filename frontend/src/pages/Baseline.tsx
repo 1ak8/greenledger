@@ -9,7 +9,14 @@ import {
   Globe2,
   Recycle,
 } from 'lucide-react'
-import { PageHeader, Panel, Stat, Bar, BenchmarkGauge } from '../components/ui'
+import {
+  PageHeader,
+  Panel,
+  Stat,
+  Bar,
+  BenchmarkGauge,
+  Empty,
+} from '../components/ui'
 import { getBaseline } from '../lib/api'
 import { inr, tonnes } from '../lib/format'
 import { computeCircular } from '../lib/circular'
@@ -22,7 +29,13 @@ export function BaselinePage() {
   const [open, setOpen] = useState<number | null>(null)
 
   const activeCompany = company || DEMO_COMPANY
-  const activeBaseline = baseline || DEMO_BASELINE
+  const isDemoCompany = !company || String(company._id).startsWith('demo-')
+  const hasOwnBaseline = Boolean(
+    baseline && String(baseline.companyId) === String(activeCompany._id),
+  )
+  // Never show Sharma Steel's numbers inside another factory's workspace.
+  const activeBaseline =
+    hasOwnBaseline || isDemoCompany ? baseline || DEMO_BASELINE : null
 
   useEffect(() => {
     if (!company) {
@@ -35,6 +48,32 @@ export function BaselinePage() {
         .catch(() => {})
     }
   }, [company, baseline, loadDemo, setBaseline])
+
+  if (!activeBaseline) {
+    return (
+      <>
+        <PageHeader
+          title="Carbon baseline"
+          description="Upload your plant's bills and the baseline builds itself from accepted documents only."
+        />
+        <Panel>
+          <Empty
+            title="No baseline yet"
+            body="This workspace has no accepted documents, so there is nothing to show. Upload an electricity bill or a fuel invoice to build the first baseline."
+            action={
+              <button
+                onClick={() => navigate('/upload')}
+                className="btn btn-primary"
+              >
+                Add documents
+                <ArrowRight size={15} />
+              </button>
+            }
+          />
+        </Panel>
+      </>
+    )
+  }
 
   const aheadOfMedian =
     activeBaseline.carbonIntensity < activeBaseline.sectorMedian

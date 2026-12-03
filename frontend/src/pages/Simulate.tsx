@@ -52,6 +52,28 @@ function formatCrore(v: number) {
   return v >= 1 ? `₹${v.toFixed(2)} Cr` : `₹${(v * 100).toFixed(0)} L`
 }
 
+/**
+ * The catalogue stores payback at ₹8/kWh. Energy measures move with the
+ * plant's real tariff in the optimiser, so the checkbox list must show the
+ * same adjusted figure or the candidate row contradicts the plan.
+ */
+const TARIFF_BASE = 8
+const TARIFF_LINKED = new Set(['energy_efficiency', 'renewable'])
+
+function withTariff(i: Intervention, tariff: number): Intervention {
+  if (!TARIFF_LINKED.has(i.category)) return i
+  const ratio = tariff > 0 ? tariff / TARIFF_BASE : 1
+  const annualSavings = Math.round(i.annualSavings * ratio)
+  return {
+    ...i,
+    annualSavings,
+    payback:
+      annualSavings > 0
+        ? Number((i.capex / annualSavings).toFixed(1))
+        : i.payback,
+  }
+}
+
 function RangeControl({
   id,
   label,
@@ -124,7 +146,12 @@ export function Simulate() {
   const { company, baseline, loadDemo } = useSession()
 
   const activeCompany = company || DEMO_COMPANY
-  const activeBaseline = baseline || DEMO_BASELINE
+  const isDemoCompany = !company || String(company._id).startsWith('demo-')
+  const hasOwnBaseline = Boolean(
+    baseline && String(baseline.companyId) === String(activeCompany._id),
+  )
+  const activeBaseline =
+    hasOwnBaseline || isDemoCompany ? baseline || DEMO_BASELINE : null
 
   const [budget, setBudget] = useState(2.2)
   const [paybackCeiling, setPaybackCeiling] = useState(5)
@@ -182,16 +209,22 @@ export function Simulate() {
     }
   }, [activeCompany.sector])
 
-  // Execute simulation with explicit 2-second realistic optimization delay
+  // Execute the optimiser; the short delay only lets the loading state paint.
   const executeSimulation = useCallback(
     async (params: typeof appliedParams, withDelay = false) => {
+      if (!activeBaseline) {
+        setLoading(false)
+        setError('Add documents and build a baseline before running a plan.')
+        return
+      }
+
       const mySeq = ++seq.current
       setLoading(true)
       setError(null)
 
       try {
         if (withDelay) {
-          await new Promise((r) => setTimeout(r, 2000))
+          await new Promise((r) => setTimeout(r, 150))
         }
 
         const res = await simulate({
@@ -254,13 +287,43 @@ export function Simulate() {
   const selectedIds = sim?.selectedInterventions.map((i) => i.id) ?? []
   const enabledCount = all.filter((i) => toggles[i.id] !== false).length
   const budgetPct = sim
-    ? Math.min(100, Math.round((sim.totalCapex / (budget * 1e7)) * 100))
+    ? Math.min(
+        100,
+        Math.round((sim.totalCapex / (appliedParams.budget * 1e7)) * 100),
+      )
     : 0
   const circular = computeCircular(activeCompany)
   const circularSavings = circular.reuse.totalSavings + circular.buy.totalSavings
   const circularCo2 = circular.reuse.totalCo2 + circular.buy.totalCo2
 
+  if (!activeBaseline) {
+    return (
+      <>
+        <PageHeader
+          title="Investment simulation"
+          description="The optimiser needs a carbon baseline before it can rank investments."
+        />
+        <Panel>
+          <Empty
+            title="Build the baseline first"
+            body="Upload at least one accepted bill. The plan is sized against this plant's own emissions, not a generic example."
+            action={
+              <button
+                onClick={() => navigate('/upload')}
+                className="btn btn-primary"
+              >
+                Add documents
+                <ArrowRight size={15} />
+              </button>
+            }
+          />
+        </Panel>
+      </>
+    )
+  }
+
   async function persistSimulation() {
+    if (!activeBaseline) throw new Error('Baseline missing')
     const res = await simulate({
       companyId: activeCompany._id,
       baselineId: activeBaseline._id,
@@ -568,7 +631,8 @@ export function Simulate() {
                   </span>
                 </div>
                 <ul className="overflow-hidden rounded-[9px] border border-line bg-white">
-                  {all.map((i: Intervention) => {
+                  {all.map((raw: Intervention) => {
+                    const i = withTariff(raw, appliedParams.tariff)
                     const checked = toggles[i.id] !== false
                     return (
                       <li
@@ -687,7 +751,7 @@ export function Simulate() {
                       <span className="num font-semibold text-fg">
                         {inr(sim.totalCapex)}{' '}
                         <span className="text-[#5b6b82]">
-                          / {inr(budget * 1e7)}
+                          / {inr(appliedParams.budget * 1e7)}
                         </span>
                       </span>
                     </div>
@@ -822,7 +886,7 @@ export function Simulate() {
             {sim && sim.projection.length > 0 && (
               <Panel
                 title="Five-year projection"
-                meta={`${escalation}% tariff escalation`}
+                meta={`${appliedParams.escalation}% tariff escalation`}
                 flush
               >
                 <div className="overflow-x-auto">

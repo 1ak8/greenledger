@@ -5,6 +5,24 @@ function getInterventions(sector) {
   return interventionsData[sector] || interventionsData.other;
 }
 
+/** Library paybacks assume ₹8/kWh. Energy measures move with the plant's tariff. */
+const TARIFF_BASE = 8;
+const TARIFF_LINKED = new Set(["energy_efficiency", "renewable"]);
+
+function applyTariff(interventions, tariff) {
+  const ratio =
+    Number.isFinite(tariff) && tariff > 0 ? tariff / TARIFF_BASE : 1;
+  return interventions.map((i) => {
+    if (!TARIFF_LINKED.has(i.category)) return i;
+    const annualSavings = Math.round(i.annualSavings * ratio);
+    const payback =
+      annualSavings > 0
+        ? parseFloat((i.capex / annualSavings).toFixed(1))
+        : i.payback;
+    return { ...i, annualSavings, payback };
+  });
+}
+
 function solveKnapsack(interventions, budget, paybackCeiling) {
   const eligible = interventions.filter(
     (i) => i.payback <= paybackCeiling && i.capex <= budget
@@ -127,7 +145,7 @@ function compute({
   sector,
   toggles,
 }) {
-  const allInterventions = getInterventions(sector);
+  const allInterventions = applyTariff(getInterventions(sector), tariff);
 
   let filtered = allInterventions;
   if (toggles && Object.keys(toggles).length > 0) {

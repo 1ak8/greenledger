@@ -11,7 +11,7 @@ import {
   RefreshCw,
   ShieldAlert,
 } from 'lucide-react'
-import { PageHeader, Panel, Badge } from '../components/ui'
+import { PageHeader, Panel, Badge, Empty } from '../components/ui'
 import {
   emailReport,
   generateReport,
@@ -39,10 +39,15 @@ export function ReportPage() {
   const { user } = useAuth()
 
   const activeCompany = company || DEMO_COMPANY
+  const isDemoCompany = !company || String(company._id).startsWith('demo-')
   const baselineMatchesCompany = Boolean(
     baseline && String(baseline.companyId) === String(activeCompany._id),
   )
-  const activeBaseline = baselineMatchesCompany ? baseline! : DEMO_BASELINE
+  const activeBaseline = baselineMatchesCompany
+    ? baseline!
+    : isDemoCompany
+      ? DEMO_BASELINE
+      : null
 
   const [sim, setSim] = useState<Simulation | null>(null)
   const [html, setHtml] = useState<string | null>(null)
@@ -83,6 +88,12 @@ export function ReportPage() {
 
   useEffect(() => {
     let alive = true
+    if (!activeBaseline) {
+      setSim(null)
+      return () => {
+        alive = false
+      }
+    }
     getSimulations(activeCompany._id)
       .then(async (list) => {
         if (!alive) return
@@ -133,7 +144,7 @@ export function ReportPage() {
   }, [activeCompany, activeBaseline])
 
   const onGenerate = useCallback(async () => {
-    if (!sim || !baselineMatchesCompany) return
+    if (!sim || !activeBaseline || !baselineMatchesCompany) return
     setBusy(true)
     setError(null)
     setEmailNote(null)
@@ -194,6 +205,32 @@ export function ReportPage() {
       onGenerate()
     }
   }, [sim, baselineMatchesCompany, onGenerate])
+
+  if (!activeBaseline) {
+    return (
+      <>
+        <PageHeader
+          title="Report"
+          description="The report is assembled from this plant's baseline and its saved investment plan."
+        />
+        <Panel>
+          <Empty
+            title="No report yet"
+            body="Upload bills and build the baseline first. The report only contains this workspace's own figures."
+            action={
+              <button
+                onClick={() => navigate('/upload')}
+                className="btn btn-primary"
+              >
+                Add documents
+                <ArrowRight size={15} />
+              </button>
+            }
+          />
+        </Panel>
+      </>
+    )
+  }
 
   const summaryRows: { label: string; value: string; tone?: string }[] = [
     { label: 'Company', value: activeCompany.name },
