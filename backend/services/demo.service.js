@@ -59,6 +59,68 @@ async function normaliseDemoUploads(companyId) {
 }
 
 /**
+ * Leaves exactly one demo plan — the documented Plan A — so the dashboard's
+ * "latest plan" card cannot drift when someone runs a different simulation on
+ * the shared demo account.
+ */
+async function normaliseDemoSimulations(company, baseline) {
+  const sims = await Simulation.find({ companyId: company._id }).sort({
+    createdAt: 1,
+  });
+
+  let keep = sims.find(
+    (s) =>
+      s.totalCapex === 21200000 &&
+      s.totalAbatement === 935 &&
+      s.totalSavings === 9900000
+  );
+
+  if (!keep) {
+    const simRes = await runSimulation(
+      {
+        companyId: company._id,
+        baselineId: baseline._id,
+        baselineEmissions: baseline.totalEmissions,
+        budget: 22000000,
+        paybackCeiling: 5,
+        tariff: 8,
+        tariffEscalation: 5,
+        sector: "steel",
+        toggles: {},
+      },
+      true
+    );
+    keep = simRes.simulation;
+  }
+
+  const dropIds = sims
+    .filter((s) => String(s._id) !== String(keep._id))
+    .map((s) => s._id);
+  if (dropIds.length > 0) {
+    await Simulation.deleteMany({ _id: { $in: dropIds } });
+  }
+
+  const needsUpdate =
+    !keep.pinned ||
+    keep.label !== "Plan A" ||
+    String(keep.baselineId) !== String(baseline._id);
+
+  if (needsUpdate && keep._id) {
+    keep = await Simulation.findByIdAndUpdate(
+      keep._id,
+      {
+        pinned: true,
+        label: "Plan A",
+        baselineId: baseline._id,
+      },
+      { new: true }
+    );
+  }
+
+  return keep;
+}
+
+/**
  * Creates (or returns) the seeded Sharma Steel workspace.
  * Shared by the public demo endpoint and the demo account login so both always
  * point at the same company, baseline and simulation.
@@ -137,24 +199,7 @@ async function ensureDemoWorkspace() {
   // Always recompute so a stale baseline cannot survive a deploy or a test run.
   const baseline = await computeBaseline(company._id);
 
-  let simulation = await Simulation.findOne({ companyId: company._id });
-  if (!simulation) {
-    const simRes = await runSimulation(
-      {
-        companyId: company._id,
-        baselineId: baseline._id,
-        baselineEmissions: baseline.totalEmissions,
-        budget: 22000000,
-        paybackCeiling: 5,
-        tariff: 8,
-        tariffEscalation: 5,
-        sector: "steel",
-        toggles: {},
-      },
-      true
-    );
-    simulation = simRes.simulation;
-  }
+  const simulation = await normaliseDemoSimulations(company, baseline);
 
   return { company, baseline, uploads, simulation };
 }
