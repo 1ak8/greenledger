@@ -1,6 +1,5 @@
 const Company = require("../models/Company.model");
 const Upload = require("../models/Upload.model");
-const Baseline = require("../models/Baseline.model");
 const Simulation = require("../models/Simulation.model");
 const User = require("../models/User.model");
 const { computeBaseline } = require("./emissions.service");
@@ -24,6 +23,40 @@ const DEMO_ESG = {
   grievance: true,
   boardClimate: false,
 };
+
+/**
+ * Keeps the demo workspace on its documented seed: one upload per document
+ * type, the earliest one (the seeded file). Test uploads made against the
+ * shared demo account are dropped so every judge sees the same numbers.
+ */
+async function normaliseDemoUploads(companyId) {
+  const uploads = await Upload.find({ companyId }).sort({ createdAt: 1 });
+  if (uploads.length === 0) return [];
+
+  const keep = new Map();
+  for (const upload of uploads) {
+    const current = keep.get(upload.fileType);
+    if (!current) {
+      keep.set(upload.fileType, upload);
+      continue;
+    }
+    const currentAccepted = ["extracted", "reviewed"].includes(current.status);
+    const nextAccepted = ["extracted", "reviewed"].includes(upload.status);
+    // Prefer an accepted document, otherwise the oldest one.
+    if (!currentAccepted && nextAccepted) keep.set(upload.fileType, upload);
+  }
+
+  const keepIds = new Set([...keep.values()].map((u) => String(u._id)));
+  const dropIds = uploads
+    .filter((u) => !keepIds.has(String(u._id)))
+    .map((u) => u._id);
+
+  if (dropIds.length > 0) {
+    await Upload.deleteMany({ _id: { $in: dropIds } });
+  }
+
+  return uploads.filter((u) => keepIds.has(String(u._id)));
+}
 
 /**
  * Creates (or returns) the seeded Sharma Steel workspace.
@@ -55,7 +88,7 @@ async function ensureDemoWorkspace() {
     );
   }
 
-  let uploads = await Upload.find({ companyId: company._id });
+  let uploads = await normaliseDemoUploads(company._id);
   if (!uploads || uploads.length === 0) {
     const now = new Date();
     const thisPeriod = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
@@ -101,10 +134,8 @@ async function ensureDemoWorkspace() {
     ]);
   }
 
-  let baseline = await Baseline.findOne({ companyId: company._id });
-  if (!baseline) {
-    baseline = await computeBaseline(company._id);
-  }
+  // Always recompute so a stale baseline cannot survive a deploy or a test run.
+  const baseline = await computeBaseline(company._id);
 
   let simulation = await Simulation.findOne({ companyId: company._id });
   if (!simulation) {
