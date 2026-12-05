@@ -104,7 +104,7 @@ export function BaselinePage() {
             </span>
             <span className="pill">
               {activeCompany.annualProduction.toLocaleString('en-IN')}{' '}
-              {activeCompany.productionUnit}/yr
+              {activeCompany.productionUnit} output/yr
             </span>
             <span className="pill">{activeCompany.state}</span>
           </div>
@@ -414,7 +414,7 @@ export function BaselinePage() {
               </div>
               <div className="rounded-[8px] border border-line bg-[#fbfcfe] px-3 py-2.5">
                 <dt className="text-[10px] font-bold uppercase tracking-[0.05em] text-[#5b6b82]">
-                  Surplus
+                  Exchangeable
                 </dt>
                 <dd className="num mt-1 text-[13.5px] font-semibold text-fg">
                   {tonnes(circular.loop.surplusTonnes)} t

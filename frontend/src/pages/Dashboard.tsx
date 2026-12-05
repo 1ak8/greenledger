@@ -253,7 +253,7 @@ export function Dashboard() {
             <span className="pill">
               <Factory size={12} className="text-[#64748b]" />
               {company.annualProduction.toLocaleString('en-IN')}{' '}
-              {company.productionUnit}/yr
+              {company.productionUnit} output/yr
             </span>
             {company.exportShare > 0 && (
               <span className="pill">
@@ -918,8 +918,9 @@ export function Dashboard() {
                   </div>
                 </div>
                 <p className="mt-3 text-[11.5px] leading-relaxed text-[#64748b]">
-                  {tonnes(circular.loop.surplusTonnes)} t of surplus can go to
-                  other factories. Reuse first, then exchange.
+                  {tonnes(circular.loop.surplusTonnes)} t of surplus is left
+                  after in-house reuse and can go to other factories. Reuse
+                  first, then exchange.
                 </p>
               </Panel>
             </div>

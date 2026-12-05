@@ -330,7 +330,7 @@ export function AppShell() {
           )}
           <p className="mt-3 flex items-center gap-1.5 px-1 text-[10.5px] font-medium text-[#5b6b82]">
             <span className="h-1 w-1 rounded-full bg-jade" aria-hidden="true" />
-            All figures in tCO₂e
+            Carbon figures in tCO₂e · output in declared units
           </p>
         </div>
       </aside>
@@ -387,7 +387,7 @@ export function AppShell() {
             </button>
             {company && (
               <span className="num hidden text-[12.5px] font-semibold text-[#52627a] lg:inline">
-                {company.annualProduction.toLocaleString('en-IN')}{' '}
+                Output {company.annualProduction.toLocaleString('en-IN')}{' '}
                 {company.productionUnit}/yr
               </span>
             )}

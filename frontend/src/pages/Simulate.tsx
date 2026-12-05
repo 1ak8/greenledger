@@ -886,7 +886,7 @@ export function Simulate() {
             {sim && sim.projection.length > 0 && (
               <Panel
                 title="Five-year projection"
-                meta={`${appliedParams.escalation}% tariff escalation`}
+                meta={`${appliedParams.escalation}% tariff escalation · 0.08%/yr efficiency drift`}
                 flush
               >
                 <div className="overflow-x-auto">

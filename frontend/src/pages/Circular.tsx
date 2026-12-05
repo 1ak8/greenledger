@@ -84,7 +84,7 @@ export function Circular() {
           label="Material in the loop"
           value={tonnes(loop.totalScrapTonnes)}
           unit="t / yr"
-          hint={`${tonnes(loop.surplusTonnes)} t surplus available to circulate`}
+          hint={`${tonnes(loop.surplusTonnes)} t exchangeable after in-house reuse`}
           tone="muted"
           icon={<Recycle size={14} />}
         />
@@ -199,7 +199,7 @@ export function Circular() {
 
           <Panel
             title="Sell your surplus"
-            meta={`${tonnes(sell.totalTonnes)} t available`}
+            meta={`${tonnes(sell.totalTonnes)} t after in-house reuse`}
             action={
               <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#5b6b82]">
                 <ArrowRightLeft size={12} />
@@ -321,15 +321,15 @@ export function Circular() {
             <dl className="mt-4 grid grid-cols-2 gap-2">
               <div className="rounded-[8px] border border-line bg-[#fbfcfe] px-3 py-2.5">
                 <dt className="text-[10px] font-bold uppercase tracking-[0.05em] text-[#5b6b82]">
-                  Reused in-house
+                  In-house reuse target
                 </dt>
                 <dd className="num mt-1 text-[14px] font-semibold text-fg">
-                  {tonnes(loop.reusedTonnes)} t
+                  {tonnes(loop.targetReusedTonnes)} t
                 </dd>
               </div>
               <div className="rounded-[8px] border border-line bg-[#fbfcfe] px-3 py-2.5">
                 <dt className="text-[10px] font-bold uppercase tracking-[0.05em] text-[#5b6b82]">
-                  Surplus
+                  Exchangeable surplus
                 </dt>
                 <dd className="num mt-1 text-[14px] font-semibold text-fg">
                   {tonnes(loop.surplusTonnes)} t
@@ -337,8 +337,12 @@ export function Circular() {
               </div>
             </dl>
             <p className="mt-3 text-[11.5px] leading-relaxed text-[#64748b]">
-              Loop = reused in-house + surplus matched to another factory. The
-              rest is treated as lost material.
+              {tonnes(loop.targetReusedTonnes)} t reused in-house plus{' '}
+              {tonnes(loop.surplusTonnes)} t exchanged with other factories ={' '}
+              {tonnes(loop.targetReusedTonnes + loop.surplusTonnes)} t of{' '}
+              {tonnes(loop.totalScrapTonnes)} t in the loop. Today{' '}
+              {tonnes(loop.reusedTonnes)} t is reused;{' '}
+              {tonnes(loop.lostTonnes)} t has no local buyer.
             </p>
           </Panel>
 

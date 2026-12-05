@@ -213,7 +213,9 @@ export interface CircularAnalysis {
     potentialPct: number
     totalScrapTonnes: number
     reusedTonnes: number
+    targetReusedTonnes: number
     surplusTonnes: number
+    lostTonnes: number
   }
   reuse: {
     streams: ReuseStream[]
@@ -276,15 +278,21 @@ export function computeCircular(company: Company | null): CircularAnalysis {
   const sector = company?.sector ?? 'other'
   const def = SECTORS[sector] || SECTORS.other
   const production = company?.annualProduction ?? 0
+  const ownState = company?.state ?? ''
 
   const streams: ReuseStream[] = def.scrapOutputs.map((o) => {
     const m = MATERIALS[o.material]
     const tonnes = (o.kgPerTonne / 1000) * production
     const reusePct = Math.min(100, Math.max(0, o.internalReusePct))
     const targetPct = Math.min(100, Math.max(reusePct, o.internalReuseTargetPct))
-    const reuseTonnes = tonnes * (reusePct / 100)
-    const surplusTonnes = Math.max(0, tonnes - reuseTonnes)
     const gapTonnes = Math.max(0, tonnes * ((targetPct - reusePct) / 100))
+    // Only material left after the in-house reuse target can be exchanged, and
+    // only if another factory in the network can actually use it. This keeps
+    // the sell panel additive with the reuse panel instead of double-counting.
+    const hasBuyer = buyersFor(o.material, sector, ownState).length > 0
+    const exchangeableTonnes = hasBuyer
+      ? Math.max(0, tonnes * ((100 - targetPct) / 100))
+      : 0
     return {
       material: o.material,
       label: m.label,
@@ -292,11 +300,11 @@ export function computeCircular(company: Company | null): CircularAnalysis {
       currentPct: reusePct,
       targetPct,
       gapTonnes: r0(gapTonnes),
-      surplusTonnes: r0(surplusTonnes),
+      surplusTonnes: r0(exchangeableTonnes),
       savings: r0(gapTonnes * m.valuePerTonne),
       co2: r0(gapTonnes * m.co2SavedPerTonne),
-      surplusValue: r0(surplusTonnes * m.valuePerTonne),
-      surplusCo2: r0(surplusTonnes * m.co2SavedPerTonne),
+      surplusValue: r0(exchangeableTonnes * m.valuePerTonne),
+      surplusCo2: r0(exchangeableTonnes * m.co2SavedPerTonne),
     }
   })
 
@@ -309,16 +317,9 @@ export function computeCircular(company: Company | null): CircularAnalysis {
     (s, x) => s + x.tonnes * (x.targetPct / 100),
     0,
   )
-  const surplusTonnes = Math.max(0, totalScrapTonnes - reusedTonnes)
+  const surplusTonnes = streams.reduce((s, x) => s + x.surplusTonnes, 0)
 
-  const ownState = company?.state ?? ''
   const surplusStreams = streams.filter((x) => x.surplusTonnes > 0)
-  // After hitting the internal-reuse target, whatever is still left and has a
-  // buyer can be exchanged. Count that remainder, not today's full surplus, so
-  // the potential score never double-counts the reuse gap.
-  const sellableSurplus = streams
-    .filter((x) => buyersFor(x.material, sector, ownState).length > 0)
-    .reduce((s, x) => s + x.tonnes * ((100 - x.targetPct) / 100), 0)
 
   const currentPct =
     totalScrapTonnes > 0 ? Math.round((reusedTonnes / totalScrapTonnes) * 100) : 0
@@ -326,7 +327,9 @@ export function computeCircular(company: Company | null): CircularAnalysis {
     totalScrapTonnes > 0
       ? Math.min(
           100,
-          Math.round(((targetReusedTonnes + sellableSurplus) / totalScrapTonnes) * 100),
+          Math.round(
+            ((targetReusedTonnes + surplusTonnes) / totalScrapTonnes) * 100,
+          ),
         )
       : 0
 
@@ -370,7 +373,11 @@ export function computeCircular(company: Company | null): CircularAnalysis {
       potentialPct,
       totalScrapTonnes: r0(totalScrapTonnes),
       reusedTonnes: r0(reusedTonnes),
+      targetReusedTonnes: r0(targetReusedTonnes),
       surplusTonnes: r0(surplusTonnes),
+      lostTonnes: r0(
+        Math.max(0, totalScrapTonnes - targetReusedTonnes - surplusTonnes),
+      ),
     },
     reuse: {
       streams,
