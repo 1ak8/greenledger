@@ -40,6 +40,7 @@ function buildApp() {
     res.json({
       status: "ok",
       store: global.__CARBONTWIN_STORE__ === true ? "file" : "mongodb",
+      ai: Boolean(env.GEMINI_API_KEY),
     })
   );
 
