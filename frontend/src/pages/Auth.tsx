@@ -84,10 +84,28 @@ const STATES = [
   'Bihar',
 ]
 
+const WORKFLOW_PILLARS = [
+  {
+    label: '01 · Measure',
+    title: 'Bills to baseline',
+    desc: 'Extract power, fuel, and output data into a Scope 1 & 2 inventory.',
+  },
+  {
+    label: '02 · Benchmark',
+    title: 'Sector & CBAM risk',
+    desc: 'Track intensity against Indian peers and export carbon exposure.',
+  },
+  {
+    label: '03 · Optimise',
+    title: 'Ranked capex plan',
+    desc: 'Prioritise upgrades by rupees saved per tonne of CO₂ abated.',
+  },
+] as const
+
 const HIGHLIGHTS = [
-  'AI-verified utility bill extraction with line-level evidence trail',
-  'State-wise CEA v19 grid, IPCC 2006 fuels & EU CBAM exposure',
-  'Capex optimiser ranked by rupees saved per tonne CO₂ abated',
+  'Grounded in CEA v19 state grid & IPCC 2006 emission factors',
+  'Full line-level evidence trail ready for sustainability audits',
+  'Tailored for 8 core Indian manufacturing sectors',
 ] as const
 
 interface FactoryForm {
@@ -485,54 +503,34 @@ export function AuthPage() {
             <section className="max-w-[680px]">
               <div className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#475569] shadow-[0_1px_2px_rgba(10,18,34,0.03)]">
                 <span className="h-2 w-2 rounded-full bg-jade" />
-                Industrial decarbonisation decision engine
+                Carbon accounting &amp; capex intelligence
               </div>
 
-              <h1 className="mt-5 font-display text-[36px] font-bold leading-[1.05] tracking-[-0.035em] text-fg sm:text-[44px] xl:text-[52px]">
-                Turn utility bills into a ranked decarbonisation plan.
+              <h1 className="mt-5 font-display text-[36px] font-bold leading-[1.06] tracking-[-0.035em] text-fg sm:text-[44px] xl:text-[52px]">
+                Carbon clarity for Indian manufacturing.
               </h1>
 
               <p className="mt-4 max-w-[54ch] text-[15.5px] leading-relaxed text-[#475569] xl:text-[16.5px]">
-                Build a traceable Scope 1 &amp; 2 baseline from existing plant
-                records, quantify EU CBAM exposure, and simulate green capex by
-                rupees saved per tonne abated.
+                Convert your plant&apos;s electricity, fuel, and production records
+                into a traceable carbon baseline — and identify which green
+                upgrades deliver the fastest payback.
               </p>
 
-              {/* Minimal Proof Strip */}
-              <div className="mt-7 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[14px] border border-line bg-white shadow-[0_1px_2px_rgba(10,18,34,0.03)]">
-                <div className="px-5 py-4 sm:px-6">
-                  <p className="text-[11.5px] font-medium text-[#64748b]">
-                    Baseline
-                  </p>
-                  <p className="num mt-1 text-[20px] font-bold text-fg sm:text-[22px]">
-                    19,800
-                  </p>
-                  <p className="mt-0.5 text-[11.5px] text-[#64748b]">
-                    tCO₂e / yr
-                  </p>
-                </div>
-                <div className="px-5 py-4 sm:px-6">
-                  <p className="text-[11.5px] font-medium text-[#64748b]">
-                    CBAM exposure
-                  </p>
-                  <p className="num mt-1 text-[20px] font-bold text-fg sm:text-[22px]">
-                    ₹2.69 Cr
-                  </p>
-                  <p className="mt-0.5 text-[11.5px] text-[#64748b]">
-                    at €70/t CO₂
-                  </p>
-                </div>
-                <div className="px-5 py-4 sm:px-6">
-                  <p className="text-[11.5px] font-medium text-[#64748b]">
-                    Blended payback
-                  </p>
-                  <p className="num mt-1 text-[20px] font-bold text-jade sm:text-[22px]">
-                    2.14 yrs
-                  </p>
-                  <p className="mt-0.5 text-[11.5px] text-[#64748b]">
-                    −935 t/yr abated
-                  </p>
-                </div>
+              {/* Clean 3-Step Workflow Strip */}
+              <div className="mt-7 grid divide-y divide-line overflow-hidden rounded-[14px] border border-line bg-white shadow-[0_1px_2px_rgba(10,18,34,0.03)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                {WORKFLOW_PILLARS.map((item) => (
+                  <div key={item.label} className="px-5 py-4">
+                    <p className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] text-jade">
+                      {item.label}
+                    </p>
+                    <p className="mt-1.5 text-[14px] font-semibold text-fg">
+                      {item.title}
+                    </p>
+                    <p className="mt-1 text-[12px] leading-relaxed text-[#64748b]">
+                      {item.desc}
+                    </p>
+                  </div>
+                ))}
               </div>
 
               {/* Clean Highlights */}
