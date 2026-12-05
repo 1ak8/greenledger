@@ -21,7 +21,6 @@ import {
   FlaskConical,
   Hammer,
   Loader2,
-  Play,
   ScrollText,
   Shirt,
 } from 'lucide-react'
@@ -702,6 +701,18 @@ export function AuthPage() {
                         </>
                       )}
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={signInDemoWorkspace}
+                      disabled={busy !== null}
+                      className="mx-auto block cursor-pointer bg-transparent p-0 pt-1 text-[11.5px] font-medium text-[#9aa7b6] transition-colors hover:text-[#64748b] disabled:cursor-default disabled:opacity-60"
+                    >
+                      {busy === 'demo' ? (
+                        <Loader2 size={13} className="mr-1 inline animate-spin" />
+                      ) : null}
+                      demo-workspace
+                    </button>
                   </form>
                 )}
 
@@ -1116,27 +1127,6 @@ export function AuthPage() {
                         <GoogleIcon className="h-4 w-4" />
                         Continue with Google
                       </button>
-                    )}
-
-                    {!isRegister && (
-                      <div className="mt-3.5 flex items-center justify-between border-t border-line pt-3 text-[12px]">
-                        <span className="text-[#64748b]">
-                          Want to preview first?
-                        </span>
-                        <button
-                          type="button"
-                          onClick={signInDemoWorkspace}
-                          disabled={busy !== null}
-                          className="inline-flex items-center gap-1.5 font-semibold text-fg transition-colors hover:text-forge disabled:opacity-60"
-                        >
-                          {busy === 'demo' ? (
-                            <Loader2 size={13} className="animate-spin" />
-                          ) : (
-                            <Play size={11} className="fill-current text-jade" />
-                          )}
-                          Open Sharma Steel demo
-                        </button>
-                      </div>
                     )}
                   </>
                 )}
