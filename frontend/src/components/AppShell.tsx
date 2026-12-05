@@ -16,7 +16,6 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react'
-import { API_BASE } from '../lib/api'
 import { useAlerts } from '../lib/alerts'
 import { useAuth } from '../lib/auth'
 import { useSession } from '../lib/session'
@@ -90,7 +89,6 @@ export function AppShell() {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
   const [alertsOpen, setAlertsOpen] = useState(false)
-  const [store, setStore] = useState<'file' | 'mongodb' | null>(null)
 
   const initials = (user?.name || company?.name || 'GL')
     .split(/\s+/)
@@ -103,17 +101,6 @@ export function AppShell() {
     setOpen(false)
     setAlertsOpen(false)
   }, [location.pathname])
-
-  useEffect(() => {
-    let alive = true
-    fetch(`${API_BASE}/api/health`)
-      .then((r) => r.json())
-      .then((d) => alive && setStore(d.store))
-      .catch(() => alive && setStore(null))
-    return () => {
-      alive = false
-    }
-  }, [])
 
   const current =
     [...NAV]
@@ -389,25 +376,6 @@ export function AppShell() {
               <span className="num hidden text-[12.5px] font-semibold text-[#52627a] lg:inline">
                 Output {company.annualProduction.toLocaleString('en-IN')}{' '}
                 {company.productionUnit}/yr
-              </span>
-            )}
-            {store && (
-              <span
-                className="hidden items-center gap-1.5 rounded-[6px] border border-line bg-white px-2 py-1 text-[11.5px] font-semibold text-fg-dim sm:inline-flex"
-                title={
-                  store === 'mongodb'
-                    ? 'Connected to MongoDB Atlas'
-                    : 'Running on the local file store'
-                }
-              >
-                <span
-                  className={`h-1.5 w-1.5 rounded-full ${
-                    store === 'mongodb'
-                      ? 'bg-[#16a34a] pulse-dot'
-                      : 'bg-[#d97706]'
-                  }`}
-                />
-                {store === 'mongodb' ? 'MongoDB Atlas' : 'Local store'}
               </span>
             )}
             <span className="rounded-[6px] border border-line bg-white px-2 py-1 text-[11.5px] font-semibold text-fg-dim">
