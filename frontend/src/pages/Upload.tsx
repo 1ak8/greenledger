@@ -70,12 +70,6 @@ const labelFor = (field: string) =>
   FIELD_LABELS[field] ??
   field.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase())
 
-const KIND_ORDER: Record<FileKind, number> = {
-  electricity: 0,
-  fuel: 1,
-  production: 2,
-}
-
 const FIELD_OPTIONS: Record<
   FileKind,
   { value: string; label: string; unit: string }[]
@@ -162,6 +156,7 @@ export function Upload() {
             uploadId: u._id,
             idx,
             kind: u.fileType,
+            createdAt: u.createdAt,
             doc: d.sourceDoc,
             field: d.field,
             value: d.value,
@@ -169,11 +164,11 @@ export function Upload() {
             period: d.period,
           })),
         )
-        .sort(
-          (a, b) =>
-            KIND_ORDER[a.kind] - KIND_ORDER[b.kind] ||
-            b.period.localeCompare(a.period),
-        ),
+        .sort((a, b) => {
+          const ta = Date.parse(a.createdAt) || 0
+          const tb = Date.parse(b.createdAt) || 0
+          return tb - ta || a.idx - b.idx
+        }),
     [uploads],
   )
 
@@ -305,95 +300,97 @@ export function Upload() {
         }
       />
 
-      <div className="grid items-start gap-5 xl:grid-cols-[340px_minmax(0,1fr)]">
-        <div className="space-y-3">
-          <div className="card p-4">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#5b6b82]">
-                  Document coverage
-                </div>
-                <div className="mt-1 flex items-baseline gap-1.5">
-                  <span className="figure text-[28px] leading-none text-fg">
-                    {covered}
-                  </span>
-                  <span className="text-[12.5px] font-semibold text-fg-faint">
-                    of 3 types
-                  </span>
-                </div>
+      <div className="space-y-5">
+        <div className="card p-4 sm:p-5">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <div className="min-w-[150px]">
+              <div className="text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#5b6b82]">
+                Document coverage
               </div>
-              <span
-                className={`flex h-8 w-8 items-center justify-center rounded-full border ${
-                  covered === 3
-                    ? 'border-[#cfe8d9] bg-[#f1fbf4] text-jade'
-                    : 'border-line bg-elevated text-[#64748b]'
-                }`}
-              >
-                {covered === 3 ? (
-                  <ShieldCheck size={15} />
-                ) : (
-                  <FileSearch size={15} />
-                )}
-              </span>
+              <div className="mt-1 flex items-baseline gap-1.5">
+                <span className="figure text-[28px] leading-none text-fg">
+                  {covered}
+                </span>
+                <span className="text-[12.5px] font-semibold text-fg-faint">
+                  of 3 types
+                </span>
+              </div>
             </div>
-            <div className="mt-3.5 flex gap-1">
-              {KINDS.map((k) => (
-                <span
-                  key={k.key}
-                  className={`h-1.5 flex-1 rounded-full ${
-                    uploads.some((u) => u.fileType === k.key)
-                      ? 'bg-jade'
-                      : 'bg-[#e8edf4]'
-                  }`}
-                />
-              ))}
-            </div>
-            <div className="mt-2 grid grid-cols-3 gap-1 text-[10px] font-bold uppercase tracking-[0.04em]">
-              {KINDS.map((k) => {
-                const done = uploads.some((u) => u.fileType === k.key)
-                return (
+
+            <div className="min-w-[220px] flex-1">
+              <div className="flex gap-1">
+                {KINDS.map((k) => (
                   <span
                     key={k.key}
-                    className={done ? 'text-jade' : 'text-[#64748b]'}
-                  >
-                    {k.short}
-                  </span>
-                )
-              })}
+                    className={`h-1.5 flex-1 rounded-full ${
+                      uploads.some((u) => u.fileType === k.key)
+                        ? 'bg-jade'
+                        : 'bg-[#e8edf4]'
+                    }`}
+                  />
+                ))}
+              </div>
+              <div className="mt-2 grid grid-cols-3 gap-1 text-[10px] font-bold uppercase tracking-[0.04em]">
+                {KINDS.map((k) => {
+                  const done = uploads.some((u) => u.fileType === k.key)
+                  return (
+                    <span
+                      key={k.key}
+                      className={done ? 'text-jade' : 'text-[#64748b]'}
+                    >
+                      {k.short}
+                    </span>
+                  )
+                })}
+              </div>
+              <p className="mt-2 text-[11px] leading-relaxed text-[#64748b]">
+                {covered === 3
+                  ? 'All three source types are linked. The baseline can be computed.'
+                  : 'Add the missing document types to close the coverage gap.'}
+              </p>
             </div>
-            <p className="mt-3 border-t border-line pt-2.5 text-[11.5px] leading-relaxed text-[#64748b]">
-              {covered === 3
-                ? 'All three source types are linked. The baseline can be computed.'
-                : 'Add the missing document types to close the coverage gap.'}
-            </p>
+
+            <span
+              className={`hidden h-9 w-9 shrink-0 items-center justify-center rounded-full border sm:flex ${
+                covered === 3
+                  ? 'border-[#cfe8d9] bg-[#f1fbf4] text-jade'
+                  : 'border-line bg-elevated text-[#64748b]'
+              }`}
+            >
+              {covered === 3 ? (
+                <ShieldCheck size={16} />
+              ) : (
+                <FileSearch size={16} />
+              )}
+            </span>
           </div>
 
-          {KINDS.map((k) => {
-            const done = uploads.some((u) => u.fileType === k.key)
-            return (
-              <FileDropzone
-                key={k.key}
-                label={k.label}
-                hint={k.hint}
-                file={files[k.key] ?? null}
-                busy={busy[k.key]}
-                done={done}
-                onSelect={(f) => handleFile(k.key, f)}
-              />
-            )
-          })}
+          <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            {KINDS.map((k) => {
+              const done = uploads.some((u) => u.fileType === k.key)
+              return (
+                <FileDropzone
+                  key={k.key}
+                  label={k.label}
+                  hint={k.hint}
+                  file={files[k.key] ?? null}
+                  busy={busy[k.key]}
+                  done={done}
+                  onSelect={(f) => handleFile(k.key, f)}
+                />
+              )
+            })}
+          </div>
 
-          <div className="rounded-[10px] border border-line bg-[#fbfcfe] p-4">
-            <p className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#52627a]">
+          <p className="mt-3 border-t border-line pt-3 text-[11.5px] leading-relaxed text-[#64748b]">
+            <span className="mr-1.5 inline-flex items-center gap-1.5 align-baseline text-[10.5px] font-bold uppercase tracking-[0.06em] text-[#52627a]">
               <span className="h-1 w-1 rounded-full bg-forge" />
               Coverage rule
-            </p>
-            <p className="mt-1.5 text-[11.5px] leading-relaxed text-[#64748b]">
-              One electricity bill and one fuel invoice give a complete Scope 1
-              and 2 picture. Partial uploads produce a coverage gap, not a
-              silent assumption.
-            </p>
-          </div>
+            </span>
+            One electricity bill and one fuel invoice give a complete Scope 1 and
+            2 picture. Partial uploads produce a coverage gap, not a silent
+            assumption.
+          </p>
         </div>
 
         <Panel
