@@ -1,5 +1,5 @@
 ﻿import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { getDemoWorkspace } from './api'
+import { getBaseline, getDemoWorkspace } from './api'
 import { useAuth } from './auth'
 import type { Baseline, Company } from './types'
 
@@ -127,6 +127,23 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (authCompany) {
       setCompany((prev) => (prev?._id === authCompany._id ? prev : authCompany))
       setBaseline(null)
+    }
+  }, [authCompanyId])
+
+  // Hydrate the signed-in company's own baseline so direct links to the
+  // Simulation, Report or Baseline pages do not render an empty state.
+  useEffect(() => {
+    if (!authCompanyId) return
+    let alive = true
+    getBaseline(authCompanyId)
+      .then((data) => {
+        if (alive) setBaseline(data)
+      })
+      .catch(() => {
+        if (alive) setBaseline(null)
+      })
+    return () => {
+      alive = false
     }
   }, [authCompanyId])
 
