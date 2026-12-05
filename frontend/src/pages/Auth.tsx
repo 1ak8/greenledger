@@ -21,14 +21,9 @@ import {
   FlaskConical,
   Hammer,
   Loader2,
-  Lock,
-  Mail,
-  MapPin,
+  Play,
   ScrollText,
-  ShieldCheck,
   Shirt,
-  UserRound,
-  Zap,
 } from 'lucide-react'
 import { useAuth } from '../lib/auth'
 import { fetchAuthConfig } from '../lib/api'
@@ -90,19 +85,10 @@ const STATES = [
   'Bihar',
 ]
 
-const STEPS = [
-  [
-    'Profile',
-    'Sector, state, annual output and export share set the emission factors.',
-  ],
-  [
-    'Bills',
-    'Electricity, fuel and production records become one review table.',
-  ],
-  [
-    'Decision',
-    'A ranked portfolio with capital, payback and tonnes abated.',
-  ],
+const HIGHLIGHTS = [
+  'AI-verified utility bill extraction with line-level evidence trail',
+  'State-wise CEA v19 grid, IPCC 2006 fuels & EU CBAM exposure',
+  'Capex optimiser ranked by rupees saved per tonne CO₂ abated',
 ] as const
 
 interface FactoryForm {
@@ -139,7 +125,7 @@ function BrandMark({ className = '' }: { className?: string }) {
       aria-hidden="true"
       focusable="false"
     >
-      <rect width="32" height="32" rx="3" fill="#111827" />
+      <rect width="32" height="32" rx="4" fill="#111827" />
       <path
         d="M8.5 10.5h15M8.5 16h15M8.5 21.5h8.5"
         stroke="#F7F8FA"
@@ -162,7 +148,7 @@ function Brand() {
         >
           Green Ledger
         </span>
-        <span className="mt-1 block text-[9px] font-bold tracking-[0.14em] text-[#64748b]">
+        <span className="mt-1 block text-[9px] font-bold tracking-[0.15em] text-[#64748b]">
           CARBON INTELLIGENCE
         </span>
       </span>
@@ -196,27 +182,27 @@ function GoogleIcon({ className = '' }: { className?: string }) {
 function Field({
   id,
   label,
-  icon,
   hint,
   children,
   className = '',
 }: {
   id: string
   label: string
-  icon?: ReactNode
   hint?: string
   children: ReactNode
   className?: string
 }) {
   return (
     <div className={className}>
-      <label htmlFor={id} className="label flex items-center gap-1.5">
-        {icon && <span className="text-[#8b9bb0]">{icon}</span>}
+      <label
+        htmlFor={id}
+        className="mb-1.5 block text-[12.5px] font-medium text-[#334155]"
+      >
         {label}
       </label>
       {children}
       {hint && (
-        <p className="auth-hint mt-1.5 text-[11px] leading-snug text-[#64748b]">{hint}</p>
+        <p className="mt-1.5 text-[11px] leading-snug text-[#64748b]">{hint}</p>
       )}
     </div>
   )
@@ -269,7 +255,6 @@ export function AuthPage() {
     if (user) navigate('/', { replace: true })
   }, [user, navigate])
 
-  // Pull the Google client id from the API.
   useEffect(() => {
     let alive = true
     fetchAuthConfig()
@@ -279,17 +264,14 @@ export function AuthPage() {
           setGoogleClientId((prev) => prev || cfg.googleClientId)
         }
       })
-      .catch(() => {
-        /* config endpoint unavailable — Google button stays in explain mode */
-      })
+      .catch(() => {})
     return () => {
       alive = false
     }
   }, [])
 
-  // Load Google Identity Services and render the official button.
   useEffect(() => {
-    if (!googleClientId) return
+    if (!googleClientId || isFactoryStep) return
     let alive = true
 
     const render = () => {
@@ -347,7 +329,7 @@ export function AuthPage() {
     return () => {
       alive = false
     }
-  }, [googleClientId, signInWithGoogle, navigate])
+  }, [googleClientId, isFactoryStep, mode, signInWithGoogle, navigate])
 
   if (user) return <Navigate to="/" replace />
 
@@ -464,651 +446,708 @@ export function AuthPage() {
   }
 
   const passwordScore = strengthOf(password)
+  const strengthLabel =
+    passwordScore <= 1
+      ? 'Weak'
+      : passwordScore === 2
+        ? 'Fair'
+        : passwordScore === 3
+          ? 'Good'
+          : 'Strong'
 
   return (
-    <div className="auth-page flex min-h-screen flex-col bg-ink lg:h-screen lg:min-h-0 lg:overflow-hidden">
-      {/* ------------------------------------------------------------------ */}
-      {/* App-style top bar                                                  */}
-      {/* ------------------------------------------------------------------ */}
-      <header className="sticky top-0 z-30 shrink-0 border-b border-line bg-white/85 backdrop-blur-xl">
-        <div className="auth-topbar mx-auto flex h-[64px] w-full max-w-[1520px] items-center gap-3 px-4 sm:px-8">
+    <div className="flex min-h-screen flex-col bg-ink text-fg lg:h-screen lg:overflow-hidden">
+      {/* Minimal Top Bar */}
+      <header className="sticky top-0 z-20 shrink-0 border-b border-line/80 bg-white/80 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between px-5 sm:px-8">
           <Brand />
-          <div className="ml-auto flex shrink-0 items-center gap-2">
-            <span className="hidden items-center gap-1.5 text-[11.5px] font-medium text-[#52627a] md:inline-flex">
-              <ShieldCheck size={13} className="text-jade" />
-              Evidence trail, not a verification opinion
+          <div className="flex items-center gap-2.5">
+            <span className="hidden text-[12px] text-[#64748b] sm:inline">
+              MFFS Sustainability · IIT Indore
             </span>
-            <span className="pill num text-[10.5px] font-semibold uppercase tracking-[0.04em] text-[#52627a]">
+            <span className="rounded-full border border-line bg-[#f8fafc] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#475569]">
               FY 2026–27
             </span>
           </div>
         </div>
       </header>
 
-      <main className="auth-main relative mx-auto flex w-full max-w-[1600px] flex-1 flex-col gap-8 px-4 py-8 sm:px-8 lg:flex-row lg:items-start lg:justify-center lg:gap-16 lg:overflow-y-auto lg:py-6">
-        {/* Faint ledger ruling behind the hero */}
+      {/* Main Content */}
+      <main className="mx-auto flex w-full max-w-[1200px] flex-1 items-center px-5 py-6 sm:px-8 lg:min-h-0 lg:py-4">
         <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-full"
-          style={{
-            backgroundImage:
-              'repeating-linear-gradient(to bottom, rgba(148,163,184,0.16) 0 1px, transparent 1px 46px)',
-            maskImage:
-              'linear-gradient(to bottom, rgba(0,0,0,0.9), transparent 92%)',
-            WebkitMaskImage:
-              'linear-gradient(to bottom, rgba(0,0,0,0.9), transparent 92%)',
-          }}
-        />
-
-        {/* -------------------------------------------------------------- */}
-        {/* Narrative — folds away when the factory form needs room          */}
-        {/* -------------------------------------------------------------- */}
-        <section
-          aria-hidden={isFactoryStep ? true : undefined}
-          className={[
-            'auth-panel auth-hero min-w-0',
+          className={`w-full ${
             isFactoryStep
-              ? 'hidden lg:block lg:h-0 lg:basis-0 lg:-translate-x-6 lg:overflow-hidden lg:opacity-0 lg:pointer-events-none'
-              : 'block lg:h-auto lg:basis-[760px] lg:opacity-100',
-          ].join(' ')}
+              ? 'flex justify-center'
+              : 'grid items-center gap-10 lg:grid-cols-[1.05fr_430px] lg:gap-14'
+          }`}
         >
-          <div className="lg:my-auto lg:w-[760px]">
-            <span className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.08em] text-[#52627a]">
-              <span className="h-1.5 w-1.5 rounded-full bg-jade pulse-dot" />
-              MFFS Sustainability Hackathon · IIT Indore
-            </span>
-
-            <h1 className="auth-hero-title mt-6 max-w-[16ch] font-display text-[34px] font-bold leading-[1.03] tracking-[-0.04em] text-fg sm:text-[46px] lg:text-[56px]">
-              Carbon intelligence for Indian manufacturers
-              <span className="text-[#0d9488]">.</span>
-            </h1>
-
-            <p className="mt-5 max-w-[54ch] text-[15px] leading-relaxed text-fg-dim sm:text-[16px]">
-              Turn the bills your factory already has into a plant-level carbon
-              baseline — then rank green investment by rupees saved per tonne
-              abated.
-            </p>
-
-            <ol className="auth-hero-steps mt-8 hidden divide-y divide-line overflow-hidden rounded-[12px] border border-line bg-white md:block">
-              {STEPS.map(([title, body], i) => (
-                <li key={title} className="flex gap-4 px-5 py-3.5">
-                  <span className="num mt-[1px] w-6 shrink-0 text-[12px] font-bold text-[#93a3b8]">
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[13.5px] font-bold tracking-[-0.01em] text-fg">
-                      {title}
-                    </p>
-                    <p className="mt-1 text-[13px] leading-relaxed text-[#5b6b82]">
-                      {body}
-                    </p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-        </section>
-
-        {/* -------------------------------------------------------------- */}
-        {/* Form card — widens into a two/three-column factory layout       */}
-        {/* -------------------------------------------------------------- */}
-        <section
-          className="auth-card mx-auto w-full shrink-0 lg:my-auto"
-          style={{ maxWidth: isFactoryStep ? 1080 : 540 }}
-        >
-          <div className="auth-card-box card p-6 shadow-[0_1px_2px_rgba(10,18,34,0.04),0_40px_72px_-52px_rgba(10,18,34,0.45)] hover:translate-y-0 sm:p-7">
-            <div className="flex items-start justify-between gap-3">
-              <div className="min-w-0">
-                <p className="eyebrow">
-                  {isRegister ? 'New workspace' : 'Workspace access'}
-                </p>
-                <h2 className="mt-2 text-[23px] font-semibold leading-tight tracking-[-0.025em] text-fg">
-                  {isRegister
-                    ? activeStep === 1
-                      ? 'Create your account'
-                      : 'Set up your factory'
-                    : 'Sign in'}
-                </h2>
+          {/* Left Editorial Column (hidden on Step 2 so factory form stays centered & spacious) */}
+          {!isFactoryStep && (
+            <section className="max-w-[560px]">
+              <div className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1 text-[11.5px] font-medium text-[#475569] shadow-[0_1px_2px_rgba(10,18,34,0.03)]">
+                <span className="h-1.5 w-1.5 rounded-full bg-jade" />
+                Industrial decarbonisation decision engine
               </div>
-              {isRegister ? (
-                <span className="pill num shrink-0 text-[10px] font-semibold text-[#52627a]">
-                  Step {activeStep} / 2
-                </span>
-              ) : (
-                <span className="pill shrink-0 text-[10px] font-semibold text-[#52627a]">
-                  <span className="h-1.5 w-1.5 rounded-full bg-jade" />
-                  Secure
-                </span>
-              )}
-            </div>
 
-            <p className="mt-2 text-[13.5px] leading-relaxed text-[#5b6b82]">
-              {isRegister
-                ? activeStep === 1
-                  ? 'Your workspace stays private to your factory.'
-                  : 'These fields set your emission factors and sector benchmark.'
-                : 'Open your carbon workspace — bills, baseline and investment plan.'}
-            </p>
+              <h1 className="mt-4 font-display text-[34px] font-bold leading-[1.06] tracking-[-0.035em] text-fg sm:text-[40px]">
+                Turn utility bills into a ranked decarbonisation plan.
+              </h1>
 
-            {/* Tabs — hidden once the factory step owns the card */}
-            {!isFactoryStep && (
-              <div
-                role="tablist"
-                aria-label="Authentication"
-                className="auth-tabs relative mt-5 grid grid-cols-2 rounded-[10px] border border-line bg-[#f4f6fa] p-1"
-              >
-                <span
-                  className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-[6px] border border-[#e2e8f0] bg-white shadow-[0_1px_2px_rgba(10,18,34,0.08)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
-                  style={{
-                    transform:
-                      mode === 'signin' ? 'translateX(0)' : 'translateX(100%)',
-                  }}
-                  aria-hidden="true"
-                />
-                {(
-                  [
-                    ['signin', 'Sign in'],
-                    ['signup', 'Create account'],
-                  ] as const
-                ).map(([value, label]) => (
-                  <button
-                    key={value}
-                    role="tab"
-                    aria-selected={mode === value}
-                    onClick={() => switchMode(value)}
-                    className={`relative z-10 h-10 rounded-[7px] text-[13px] font-semibold transition-colors ${
-                      mode === value
-                        ? 'text-fg'
-                        : 'text-[#64748b] hover:text-fg-dim'
-                    }`}
+              <p className="mt-3.5 max-w-[48ch] text-[15px] leading-relaxed text-[#475569]">
+                Build a traceable Scope 1 &amp; 2 baseline from existing plant
+                records, quantify EU CBAM exposure, and simulate green capex by
+                rupees saved per tonne abated.
+              </p>
+
+              {/* Minimal Proof Strip */}
+              <div className="mt-6 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[12px] border border-line bg-white shadow-[0_1px_2px_rgba(10,18,34,0.03)]">
+                <div className="px-4 py-3 sm:px-5">
+                  <p className="text-[11px] font-medium text-[#64748b]">
+                    Baseline
+                  </p>
+                  <p className="num mt-0.5 text-[18px] font-bold text-fg sm:text-[19px]">
+                    19,800
+                  </p>
+                  <p className="text-[11px] text-[#64748b]">tCO₂e / yr</p>
+                </div>
+                <div className="px-4 py-3 sm:px-5">
+                  <p className="text-[11px] font-medium text-[#64748b]">
+                    CBAM exposure
+                  </p>
+                  <p className="num mt-0.5 text-[18px] font-bold text-fg sm:text-[19px]">
+                    ₹2.69 Cr
+                  </p>
+                  <p className="text-[11px] text-[#64748b]">at €70/t CO₂</p>
+                </div>
+                <div className="px-4 py-3 sm:px-5">
+                  <p className="text-[11px] font-medium text-[#64748b]">
+                    Blended payback
+                  </p>
+                  <p className="num mt-0.5 text-[18px] font-bold text-jade sm:text-[19px]">
+                    2.14 yrs
+                  </p>
+                  <p className="text-[11px] text-[#64748b]">−935 t/yr abated</p>
+                </div>
+              </div>
+
+              {/* Clean Highlights */}
+              <ul className="mt-5 space-y-2">
+                {HIGHLIGHTS.map((item) => (
+                  <li
+                    key={item}
+                    className="flex items-start gap-2.5 text-[13px] text-[#334155]"
                   >
-                    {label}
-                  </button>
+                    <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-jade-light text-jade">
+                      <Check size={11} strokeWidth={2.8} />
+                    </span>
+                    <span>{item}</span>
+                  </li>
                 ))}
-              </div>
-            )}
+              </ul>
+            </section>
+          )}
 
-            <div key={`${mode}-${activeStep}`} className="auth-step">
-              {error && (
-                <div
-                  role="alert"
-                  className="mt-4 flex items-start gap-2.5 rounded-[8px] border border-[#f3d3d3] bg-[#fdf4f4] px-3 py-2.5"
-                >
-                  <AlertCircle size={14} className="mt-0.5 shrink-0 text-red" />
-                  <p className="text-[12px] font-medium leading-snug text-[#9f1c1c]">
-                    {error}
+          {/* Right Auth Card */}
+          <section
+            className="w-full"
+            style={{ maxWidth: isFactoryStep ? 740 : 430 }}
+          >
+            <div className="rounded-[14px] border border-[#dfe6f0] bg-white p-5 shadow-[0_1px_2px_rgba(10,18,34,0.04),0_20px_44px_-28px_rgba(10,18,34,0.14)] sm:p-6 lg:max-h-[calc(100vh-104px)] lg:overflow-y-auto">
+              {/* Header */}
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-[21px] font-bold tracking-[-0.025em] text-fg">
+                    {isRegister
+                      ? activeStep === 1
+                        ? 'Create your account'
+                        : 'Set up your factory'
+                      : 'Sign in'}
+                  </h2>
+                  <p className="mt-0.5 text-[13px] text-[#64748b]">
+                    {isRegister
+                      ? activeStep === 1
+                        ? 'Step 1 of 2 · Account credentials'
+                        : 'Step 2 of 2 · Sets grid factors & sector benchmark'
+                      : 'Access your plant baseline and simulations'}
                   </p>
                 </div>
-              )}
-              {notice && !error && (
-                <div className="mt-4 rounded-[8px] border border-[#d8e6f6] bg-[#f3f8fd] px-3 py-2.5 text-[12px] font-medium leading-snug text-[#1e4b78]">
-                  {notice}
+
+                {isRegister && (
+                  <span className="num shrink-0 rounded-full border border-line bg-[#f8fafc] px-2.5 py-0.5 text-[11px] font-semibold text-[#475569]">
+                    {activeStep} / 2
+                  </span>
+                )}
+              </div>
+
+              {/* Segmented Tabs */}
+              {!isFactoryStep && (
+                <div
+                  role="tablist"
+                  aria-label="Authentication"
+                  className="relative mt-4 grid grid-cols-2 rounded-[9px] border border-line bg-[#f4f6fa] p-1"
+                >
+                  <span
+                    className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-[6px] border border-[#e2e8f0] bg-white shadow-[0_1px_2px_rgba(10,18,34,0.06)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                    style={{
+                      transform:
+                        mode === 'signin'
+                          ? 'translateX(0)'
+                          : 'translateX(100%)',
+                    }}
+                    aria-hidden="true"
+                  />
+                  {(
+                    [
+                      ['signin', 'Sign in'],
+                      ['signup', 'Create account'],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      role="tab"
+                      aria-selected={mode === value}
+                      onClick={() => switchMode(value)}
+                      className={`relative z-10 h-8.5 rounded-[6px] text-[13px] font-semibold transition-colors ${
+                        mode === value
+                          ? 'text-fg'
+                          : 'text-[#64748b] hover:text-fg-dim'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
                 </div>
               )}
 
-              {/* ---------------------------- Sign in ---------------------------- */}
-              {!isRegister && (
-                <form onSubmit={submitSignIn} className="auth-form mt-5 space-y-4" noValidate>
-                  <Field id="signin-email" label="Work email" icon={<Mail size={12} />}>
-                    <input
-                      id="signin-email"
-                      type="email"
-                      className="field"
-                      placeholder="you@company.com"
-                      autoComplete="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+              <div key={`${mode}-${activeStep}`} className="auth-step">
+                {error && (
+                  <div
+                    role="alert"
+                    className="mt-4 flex items-start gap-2.5 rounded-[8px] border border-[#fecaca] bg-[#fef2f2] px-3 py-2.5"
+                  >
+                    <AlertCircle
+                      size={15}
+                      className="mt-0.5 shrink-0 text-red"
                     />
-                  </Field>
-
-                  <Field
-                    id="signin-password"
-                    label="Password"
-                    icon={<Lock size={12} />}
-                  >
-                    <div className="relative">
-                      <input
-                        id="signin-password"
-                        type={showPassword ? 'text' : 'password'}
-                        className="field pr-11"
-                        placeholder="••••••••"
-                        autoComplete="current-password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[6px] text-[#64748b] transition-colors hover:bg-elevated hover:text-fg"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      >
-                        {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                      </button>
-                    </div>
-                  </Field>
-
-                  <button
-                    type="submit"
-                    disabled={busy !== null}
-                    className="btn btn-primary !mt-4 h-12 w-full"
-                  >
-                    {busy === 'form' ? (
-                      <Loader2 size={15} className="animate-spin" />
-                    ) : (
-                      <>
-                        Sign in
-                        <ArrowRight size={15} />
-                      </>
-                    )}
-                  </button>
-
-                  <div className="text-center">
-                    <button
-                      type="button"
-                      onClick={signInDemoWorkspace}
-                      disabled={busy !== null}
-                      className="cursor-pointer bg-transparent p-0 text-[11.5px] font-medium text-[#9aa7b6] transition-colors hover:text-[#64748b] disabled:cursor-default disabled:opacity-60"
-                    >
-                      demo-workspace
-                    </button>
+                    <p className="text-[12.5px] font-medium leading-snug text-[#991b1b]">
+                      {error}
+                    </p>
                   </div>
-                </form>
-              )}
+                )}
 
-              {/* ------------------------- Register step 1 ----------------------- */}
-              {isRegister && activeStep === 1 && (
-                <form
-                  onSubmit={submitAccountStep}
-                  className="auth-form mt-5 space-y-4"
-                  noValidate
-                >
-                  <Field id="signup-name" label="Full name" icon={<UserRound size={12} />}>
-                    <input
-                      id="signup-name"
-                      className="field"
-                      placeholder="Ramesh Kumar"
-                      autoComplete="name"
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                    />
-                  </Field>
-
-                  <Field id="signup-email" label="Work email" icon={<Mail size={12} />}>
-                    <input
-                      id="signup-email"
-                      type="email"
-                      className="field"
-                      placeholder="you@company.com"
-                      autoComplete="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                    />
-                  </Field>
-
-                  <Field
-                    id="signup-password"
-                    label="Password"
-                    icon={<Lock size={12} />}
-                    hint="Choose any password you'll remember."
-                  >
-                    <div className="relative">
-                      <input
-                        id="signup-password"
-                        type={showPassword ? 'text' : 'password'}
-                        className="field pr-11"
-                        placeholder="Enter a password"
-                        autoComplete="new-password"
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-1.5 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-[6px] text-[#64748b] transition-colors hover:bg-elevated hover:text-fg"
-                        aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      >
-                        {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                      </button>
-                    </div>
-                    <div className="auth-strength mt-2 flex gap-1.5" aria-hidden="true">
-                      {[0, 1, 2, 3].map((i) => (
-                        <span
-                          key={i}
-                          className={`h-1 flex-1 rounded-full transition-colors ${
-                            password && passwordScore > i
-                              ? passwordScore <= 1
-                                ? 'bg-[#dc2626]'
-                                : passwordScore === 2
-                                  ? 'bg-[#d97706]'
-                                  : 'bg-jade'
-                              : 'bg-[#e5eaf2]'
-                          }`}
-                        />
-                      ))}
-                    </div>
-                  </Field>
-
-                  <button
-                    type="submit"
-                    disabled={busy !== null}
-                    className="btn btn-primary !mt-4 h-12 w-full"
-                  >
-                    Continue
-                    <ArrowRight size={15} />
-                  </button>
-                </form>
-              )}
-
-              {/* ------------------------- Register step 2 ----------------------- */}
-              {isFactoryStep && (
-                <form
-                  onSubmit={submitFactory}
-                  className="auth-form auth-form-grid mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-6"
-                  noValidate
-                >
-                  {googleProfile && (
-                    <div className="flex items-center gap-2.5 rounded-[8px] border border-[#dcebdf] bg-[#f3fbf5] px-3 py-2.5 sm:col-span-2 lg:col-span-6">
-                      <Check size={14} className="shrink-0 text-jade" />
-                      <p className="truncate text-[12px] font-medium text-[#166534]">
-                        Google linked · {googleProfile.email}
-                      </p>
-                    </div>
-                  )}
-
-                  <Field
-                    id="factory-name"
-                    label="Factory name"
-                    icon={<Building2 size={12} />}
-                    className="sm:col-span-2 lg:col-span-6"
-                  >
-                    <input
-                      id="factory-name"
-                      className="field"
-                      placeholder="Sharma Steel Pvt Ltd"
-                      autoComplete="organization"
-                      value={factory.name}
-                      onChange={(e) =>
-                        setFactory((f) => ({ ...f, name: e.target.value }))
-                      }
-                    />
-                  </Field>
-
-                  <div className="sm:col-span-2 lg:col-span-6">
-                    <span className="label flex items-center gap-1.5">
-                      <span className="text-[#8b9bb0]">
-                        <Factory size={12} />
-                      </span>
-                      Factory type
-                    </span>
-                    <div className="grid grid-cols-4 gap-2 lg:grid-cols-8">
-                      {SECTOR_OPTIONS.map((option) => {
-                        const Icon = option.icon
-                        const selected = factory.sector === option.value
-                        return (
-                          <button
-                            key={option.value}
-                            type="button"
-                            onClick={() =>
-                              setFactory((f) => ({ ...f, sector: option.value }))
-                            }
-                            aria-pressed={selected}
-                            className={`relative flex h-[64px] flex-col items-center justify-center gap-2 rounded-[9px] border text-[11.5px] font-semibold transition-all duration-150 ${
-                              selected
-                                ? 'border-[#0b1324] bg-white text-fg shadow-[0_1px_3px_rgba(10,18,34,0.10)]'
-                                : 'border-[#e2e8f0] bg-[#fbfcfe] text-[#5b6b82] hover:border-[#c3cedd] hover:bg-white hover:text-fg'
-                            }`}
-                          >
-                            {selected && (
-                              <span className="absolute right-1.5 top-1.5 flex h-3 w-3 items-center justify-center rounded-full bg-[#0b1324]">
-                                <Check size={7.5} strokeWidth={3.5} className="text-white" />
-                              </span>
-                            )}
-                            <Icon
-                              size={17}
-                              strokeWidth={selected ? 2.2 : 1.9}
-                              className={selected ? 'text-fg' : 'text-[#64748b]'}
-                            />
-                            {option.label}
-                          </button>
-                        )
-                      })}
-                    </div>
+                {notice && !error && (
+                  <div className="mt-4 rounded-[8px] border border-[#bfdbfe] bg-[#eff6ff] px-3 py-2.5 text-[12.5px] font-medium leading-snug text-[#1e40af]">
+                    {notice}
                   </div>
+                )}
 
-                  <Field
-                    id="factory-state"
-                    label="Plant state"
-                    icon={<MapPin size={12} />}
-                    className="lg:col-span-2"
+                {/* ------------------------ Sign In ------------------------ */}
+                {!isRegister && (
+                  <form
+                    onSubmit={submitSignIn}
+                    className="mt-4 space-y-3"
+                    noValidate
                   >
-                    <select
-                      id="factory-state"
-                      className="field"
-                      value={factory.state}
-                      onChange={(e) =>
-                        setFactory((f) => ({ ...f, state: e.target.value }))
-                      }
-                    >
-                      {STATES.map((state) => (
-                        <option key={state} value={state}>
-                          {state}
-                        </option>
-                      ))}
-                    </select>
-                  </Field>
-
-                  <Field
-                    id="factory-tariff"
-                    label="Power tariff"
-                    icon={<Zap size={12} />}
-                    className="lg:col-span-2"
-                  >
-                    <div className="relative">
-                      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 num text-[12px] font-medium text-[#64748b]">
-                        ₹
-                      </span>
+                    <Field id="signin-email" label="Work email">
                       <input
-                        id="factory-tariff"
-                        type="number"
-                        min="0"
-                        step="0.1"
-                        className="field pl-7 num"
-                        value={factory.powerTariff}
-                        onChange={(e) =>
-                          setFactory((f) => ({ ...f, powerTariff: e.target.value }))
-                        }
+                        id="signin-email"
+                        type="email"
+                        className="field h-10"
+                        placeholder="you@company.com"
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
                       />
-                    </div>
-                  </Field>
+                    </Field>
 
-                  <Field
-                    id="factory-production"
-                    label="Annual production"
-                    icon={<Factory size={12} />}
-                    hint="Sets plant intensity."
-                    className="sm:col-span-2 lg:col-span-2"
-                  >
-                    <div className="grid grid-cols-[1fr_100px] gap-2">
-                      <input
-                        id="factory-production"
-                        type="number"
-                        min="1"
-                        className="field num"
-                        placeholder="18000"
-                        value={factory.annualProduction}
-                        onChange={(e) =>
-                          setFactory((f) => ({
-                            ...f,
-                            annualProduction: e.target.value,
-                          }))
-                        }
-                      />
-                      <select
-                        className="field px-2.5 text-[12.5px]"
-                        aria-label="Production unit"
-                        value={factory.productionUnit}
-                        onChange={(e) =>
-                          setFactory((f) => ({
-                            ...f,
-                            productionUnit: e.target.value,
-                          }))
-                        }
-                      >
-                        <option value="tonnes">tonnes</option>
-                        <option value="units">units</option>
-                        <option value="kilolitres">kilolitres</option>
-                        <option value="metres">metres</option>
-                      </select>
-                    </div>
-                  </Field>
+                    <Field id="signin-password" label="Password">
+                      <div className="relative">
+                        <input
+                          id="signin-password"
+                          type={showPassword ? 'text' : 'password'}
+                          className="field h-10 pr-10"
+                          placeholder="••••••••"
+                          autoComplete="current-password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          className="absolute right-1.5 top-1/2 flex h-7.5 w-7.5 -translate-y-1/2 items-center justify-center rounded-[6px] text-[#64748b] transition-colors hover:bg-[#f1f5f9] hover:text-fg"
+                          aria-label={
+                            showPassword ? 'Hide password' : 'Show password'
+                          }
+                        >
+                          {showPassword ? (
+                            <EyeOff size={15} />
+                          ) : (
+                            <Eye size={15} />
+                          )}
+                        </button>
+                      </div>
+                    </Field>
 
-                  <button
-                    type="button"
-                    onClick={() => setShowOptional((v) => !v)}
-                    className="flex w-full items-center justify-between rounded-[9px] border border-[#e2e8f0] bg-[#f8fafc] px-3.5 py-2.5 text-[12.5px] font-semibold text-fg-dim transition-colors hover:bg-white sm:col-span-2 lg:col-span-6"
-                    aria-expanded={showOptional}
-                  >
-                    Business details
-                    <span className="flex items-center gap-1.5 text-[11.5px] font-medium text-[#7b8ba0]">
-                      Optional
-                      <ChevronDown
-                        size={14}
-                        className={`transition-transform duration-300 ${showOptional ? 'rotate-180' : ''}`}
-                      />
-                    </span>
-                  </button>
-
-                  {showOptional && (
-                    <div className="auth-step grid grid-cols-2 gap-4 rounded-[10px] border border-[#e2e8f0] bg-[#fbfcfe] p-4 sm:col-span-2 lg:col-span-6 lg:grid-cols-4">
-                      <Field id="factory-employees" label="Employees">
-                        <input
-                          id="factory-employees"
-                          type="number"
-                          min="0"
-                          className="field num"
-                          placeholder="400"
-                          value={factory.employees}
-                          onChange={(e) =>
-                            setFactory((f) => ({ ...f, employees: e.target.value }))
-                          }
-                        />
-                      </Field>
-                      <Field id="factory-revenue" label="Revenue (₹ Cr)">
-                        <input
-                          id="factory-revenue"
-                          type="number"
-                          min="0"
-                          step="0.1"
-                          className="field num"
-                          placeholder="120"
-                          value={factory.revenue}
-                          onChange={(e) =>
-                            setFactory((f) => ({ ...f, revenue: e.target.value }))
-                          }
-                        />
-                      </Field>
-                      <Field id="factory-export" label="Export share (%)">
-                        <input
-                          id="factory-export"
-                          type="number"
-                          min="0"
-                          max="100"
-                          className="field num"
-                          placeholder="20"
-                          value={factory.exportShare}
-                          onChange={(e) =>
-                            setFactory((f) => ({
-                              ...f,
-                              exportShare: e.target.value,
-                            }))
-                          }
-                        />
-                      </Field>
-                      <Field id="factory-destination" label="Main destination">
-                        <input
-                          id="factory-destination"
-                          className="field"
-                          placeholder="Germany"
-                          value={factory.exportDestination}
-                          onChange={(e) =>
-                            setFactory((f) => ({
-                              ...f,
-                              exportDestination: e.target.value,
-                            }))
-                          }
-                        />
-                      </Field>
-                    </div>
-                  )}
-
-                  <div className="flex items-center gap-2 !mt-1 sm:col-span-2 lg:col-span-6">
-                    {!googleProfile && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          resetMessages()
-                          setStep(1)
-                        }}
-                        className="btn btn-secondary h-12 px-3"
-                        aria-label="Back to account details"
-                      >
-                        <ArrowLeft size={15} />
-                      </button>
-                    )}
                     <button
                       type="submit"
                       disabled={busy !== null}
-                      className="btn btn-primary h-12 flex-1"
+                      className="btn btn-primary h-10 w-full text-[13.5px]"
                     >
                       {busy === 'form' ? (
                         <Loader2 size={15} className="animate-spin" />
                       ) : (
                         <>
-                          Create workspace
+                          Sign in
                           <ArrowRight size={15} />
                         </>
                       )}
                     </button>
-                  </div>
-                </form>
-              )}
+                  </form>
+                )}
 
-              {!isFactoryStep && (
-                <>
-                  <div className="auth-or my-4 flex items-center gap-3">
-                    <span className="h-px flex-1 bg-line" />
-                    <span className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-[#8296b0]">
-                      or
-                    </span>
-                    <span className="h-px flex-1 bg-line" />
-                  </div>
+                {/* -------------------- Register Step 1 -------------------- */}
+                {isRegister && activeStep === 1 && (
+                  <form
+                    onSubmit={submitAccountStep}
+                    className="mt-4 space-y-3"
+                    noValidate
+                  >
+                    <Field id="signup-name" label="Full name">
+                      <input
+                        id="signup-name"
+                        className="field h-10"
+                        placeholder="Ramesh Kumar"
+                        autoComplete="name"
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                      />
+                    </Field>
 
-                  {googleClientId ? (
-                    <div ref={googleButtonRef} className="flex justify-center" />
-                  ) : (
+                    <Field id="signup-email" label="Work email">
+                      <input
+                        id="signup-email"
+                        type="email"
+                        className="field h-10"
+                        placeholder="you@company.com"
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                      />
+                    </Field>
+
+                    <Field id="signup-password" label="Password">
+                      <div className="relative">
+                        <input
+                          id="signup-password"
+                          type={showPassword ? 'text' : 'password'}
+                          className="field h-10 pr-10"
+                          placeholder="Create a password"
+                          autoComplete="new-password"
+                          value={password}
+                          onChange={(e) => setPassword(e.target.value)}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPassword((v) => !v)}
+                          className="absolute right-1.5 top-1/2 flex h-7.5 w-7.5 -translate-y-1/2 items-center justify-center rounded-[6px] text-[#64748b] transition-colors hover:bg-[#f1f5f9] hover:text-fg"
+                          aria-label={
+                            showPassword ? 'Hide password' : 'Show password'
+                          }
+                        >
+                          {showPassword ? (
+                            <EyeOff size={15} />
+                          ) : (
+                            <Eye size={15} />
+                          )}
+                        </button>
+                      </div>
+                      {password && (
+                        <div className="mt-1.5 flex items-center gap-2">
+                          <div className="flex flex-1 gap-1.5" aria-hidden="true">
+                            {[0, 1, 2, 3].map((i) => (
+                              <span
+                                key={i}
+                                className={`h-1 flex-1 rounded-full transition-colors ${
+                                  passwordScore > i
+                                    ? passwordScore <= 1
+                                      ? 'bg-red'
+                                      : passwordScore === 2
+                                        ? 'bg-amber'
+                                        : 'bg-jade'
+                                    : 'bg-line'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <span className="text-[11px] font-medium text-[#64748b]">
+                            {strengthLabel}
+                          </span>
+                        </div>
+                      )}
+                    </Field>
+
+                    <button
+                      type="submit"
+                      disabled={busy !== null}
+                      className="btn btn-primary h-10 w-full text-[13.5px]"
+                    >
+                      Continue
+                      <ArrowRight size={15} />
+                    </button>
+                  </form>
+                )}
+
+                {/* -------------------- Register Step 2 -------------------- */}
+                {isFactoryStep && (
+                  <form
+                    onSubmit={submitFactory}
+                    className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-6"
+                    noValidate
+                  >
+                    {googleProfile && (
+                      <div className="flex items-center gap-2.5 rounded-[8px] border border-[#bbf7d0] bg-[#f0fdf4] px-3.5 py-2.5 sm:col-span-2 lg:col-span-6">
+                        <Check size={15} className="shrink-0 text-jade" />
+                        <p className="truncate text-[12.5px] font-medium text-[#166534]">
+                          Google linked · {googleProfile.email}
+                        </p>
+                      </div>
+                    )}
+
+                    <Field
+                      id="factory-name"
+                      label="Factory name"
+                      className="sm:col-span-2 lg:col-span-6"
+                    >
+                      <input
+                        id="factory-name"
+                        className="field h-10.5"
+                        placeholder="Sharma Steel Pvt Ltd"
+                        autoComplete="organization"
+                        value={factory.name}
+                        onChange={(e) =>
+                          setFactory((f) => ({ ...f, name: e.target.value }))
+                        }
+                      />
+                    </Field>
+
+                    <div className="sm:col-span-2 lg:col-span-6">
+                      <span className="mb-1.5 block text-[12.5px] font-medium text-[#334155]">
+                        Factory type
+                      </span>
+                      <div className="grid grid-cols-4 gap-2 lg:grid-cols-8">
+                        {SECTOR_OPTIONS.map((option) => {
+                          const Icon = option.icon
+                          const selected = factory.sector === option.value
+                          return (
+                            <button
+                              key={option.value}
+                              type="button"
+                              onClick={() =>
+                                setFactory((f) => ({
+                                  ...f,
+                                  sector: option.value,
+                                }))
+                              }
+                              aria-pressed={selected}
+                              className={`relative flex h-[60px] flex-col items-center justify-center gap-1.5 rounded-[9px] border text-[11px] font-semibold transition-all duration-150 ${
+                                selected
+                                  ? 'border-[#0b1324] bg-[#f8fafc] text-fg shadow-[0_1px_2px_rgba(10,18,34,0.06)]'
+                                  : 'border-line bg-white text-[#5b6b82] hover:border-line-strong hover:text-fg'
+                              }`}
+                            >
+                              {selected && (
+                                <span className="absolute right-1.5 top-1.5 flex h-3 w-3 items-center justify-center rounded-full bg-[#0b1324]">
+                                  <Check
+                                    size={7.5}
+                                    strokeWidth={3.5}
+                                    className="text-white"
+                                  />
+                                </span>
+                              )}
+                              <Icon
+                                size={16}
+                                strokeWidth={selected ? 2.1 : 1.75}
+                                className={
+                                  selected ? 'text-fg' : 'text-[#64748b]'
+                                }
+                              />
+                              {option.label}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </div>
+
+                    <Field
+                      id="factory-state"
+                      label="Plant state"
+                      className="lg:col-span-2"
+                    >
+                      <select
+                        id="factory-state"
+                        className="field h-10.5"
+                        value={factory.state}
+                        onChange={(e) =>
+                          setFactory((f) => ({ ...f, state: e.target.value }))
+                        }
+                      >
+                        {STATES.map((state) => (
+                          <option key={state} value={state}>
+                            {state}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+
+                    <Field
+                      id="factory-tariff"
+                      label="Power tariff (₹/kWh)"
+                      className="lg:col-span-2"
+                    >
+                      <div className="relative">
+                        <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 num text-[12px] font-medium text-[#64748b]">
+                          ₹
+                        </span>
+                        <input
+                          id="factory-tariff"
+                          type="number"
+                          min="0"
+                          step="0.1"
+                          className="field num h-10.5 pl-7"
+                          value={factory.powerTariff}
+                          onChange={(e) =>
+                            setFactory((f) => ({
+                              ...f,
+                              powerTariff: e.target.value,
+                            }))
+                          }
+                        />
+                      </div>
+                    </Field>
+
+                    <Field
+                      id="factory-production"
+                      label="Annual production"
+                      hint="Sets plant carbon intensity."
+                      className="sm:col-span-2 lg:col-span-2"
+                    >
+                      <div className="grid grid-cols-[1fr_92px] gap-2">
+                        <input
+                          id="factory-production"
+                          type="number"
+                          min="1"
+                          className="field num h-10.5"
+                          placeholder="18000"
+                          value={factory.annualProduction}
+                          onChange={(e) =>
+                            setFactory((f) => ({
+                              ...f,
+                              annualProduction: e.target.value,
+                            }))
+                          }
+                        />
+                        <select
+                          className="field h-10.5 px-2 text-[12.5px]"
+                          aria-label="Production unit"
+                          value={factory.productionUnit}
+                          onChange={(e) =>
+                            setFactory((f) => ({
+                              ...f,
+                              productionUnit: e.target.value,
+                            }))
+                          }
+                        >
+                          <option value="tonnes">tonnes</option>
+                          <option value="units">units</option>
+                          <option value="kilolitres">kilolitres</option>
+                          <option value="metres">metres</option>
+                        </select>
+                      </div>
+                    </Field>
+
                     <button
                       type="button"
-                      onClick={() =>
-                        setNotice(
-                          'Google sign-in activates once VITE_GOOGLE_CLIENT_ID is set. Email sign-in works right now.',
-                        )
-                      }
-                      className="btn btn-secondary h-12 w-full"
+                      onClick={() => setShowOptional((v) => !v)}
+                      className="flex w-full items-center justify-between rounded-[8px] border border-line bg-[#f8fafc] px-3.5 py-2.5 text-[12.5px] font-medium text-fg-dim transition-colors hover:bg-white sm:col-span-2 lg:col-span-6"
+                      aria-expanded={showOptional}
                     >
-                      <GoogleIcon className="h-4 w-4" />
-                      Continue with Google
+                      Business &amp; export details
+                      <span className="flex items-center gap-1.5 text-[11.5px] text-[#64748b]">
+                        Optional
+                        <ChevronDown
+                          size={14}
+                          className={`transition-transform duration-300 ${
+                            showOptional ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </span>
                     </button>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
 
-          <p className="auth-card-note mt-3.5 text-center text-[11.5px] leading-relaxed text-[#8296b0]">
-            Your factory data stays inside your workspace. Green Ledger produces
-            an evidence trail, not a verification opinion.
-          </p>
-        </section>
+                    {showOptional && (
+                      <div className="auth-step grid grid-cols-2 gap-4 rounded-[9px] border border-line bg-[#fbfcfe] p-4 sm:col-span-2 lg:col-span-6 lg:grid-cols-4">
+                        <Field id="factory-employees" label="Employees">
+                          <input
+                            id="factory-employees"
+                            type="number"
+                            min="0"
+                            className="field num h-10"
+                            placeholder="400"
+                            value={factory.employees}
+                            onChange={(e) =>
+                              setFactory((f) => ({
+                                ...f,
+                                employees: e.target.value,
+                              }))
+                            }
+                          />
+                        </Field>
+                        <Field id="factory-revenue" label="Revenue (₹ Cr)">
+                          <input
+                            id="factory-revenue"
+                            type="number"
+                            min="0"
+                            step="0.1"
+                            className="field num h-10"
+                            placeholder="120"
+                            value={factory.revenue}
+                            onChange={(e) =>
+                              setFactory((f) => ({
+                                ...f,
+                                revenue: e.target.value,
+                              }))
+                            }
+                          />
+                        </Field>
+                        <Field id="factory-export" label="Export share (%)">
+                          <input
+                            id="factory-export"
+                            type="number"
+                            min="0"
+                            max="100"
+                            className="field num h-10"
+                            placeholder="20"
+                            value={factory.exportShare}
+                            onChange={(e) =>
+                              setFactory((f) => ({
+                                ...f,
+                                exportShare: e.target.value,
+                              }))
+                            }
+                          />
+                        </Field>
+                        <Field
+                          id="factory-destination"
+                          label="Main destination"
+                        >
+                          <input
+                            id="factory-destination"
+                            className="field h-10"
+                            placeholder="Germany"
+                            value={factory.exportDestination}
+                            onChange={(e) =>
+                              setFactory((f) => ({
+                                ...f,
+                                exportDestination: e.target.value,
+                              }))
+                            }
+                          />
+                        </Field>
+                      </div>
+                    )}
+
+                    <div className="mt-1 flex items-center gap-2.5 sm:col-span-2 lg:col-span-6">
+                      {!googleProfile && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            resetMessages()
+                            setStep(1)
+                          }}
+                          className="btn btn-secondary h-10.5 px-3.5"
+                          aria-label="Back to account details"
+                        >
+                          <ArrowLeft size={15} />
+                        </button>
+                      )}
+                      <button
+                        type="submit"
+                        disabled={busy !== null}
+                        className="btn btn-primary h-10.5 flex-1 text-[13.5px]"
+                      >
+                        {busy === 'form' ? (
+                          <Loader2 size={15} className="animate-spin" />
+                        ) : (
+                          <>
+                            Create workspace
+                            <ArrowRight size={15} />
+                          </>
+                        )}
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {/* ---------------- Google + Demo Entry ---------------- */}
+                {!isFactoryStep && (
+                  <>
+                    <div className="my-3.5 flex items-center gap-3">
+                      <span className="h-px flex-1 bg-line" />
+                      <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-[#94a3b8]">
+                        or
+                      </span>
+                      <span className="h-px flex-1 bg-line" />
+                    </div>
+
+                    {googleClientId ? (
+                      <div
+                        ref={googleButtonRef}
+                        className="flex justify-center"
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNotice(
+                            'Google sign-in activates once VITE_GOOGLE_CLIENT_ID is set. Email sign-in works right now.',
+                          )
+                        }
+                        className="btn btn-secondary h-10 w-full"
+                      >
+                        <GoogleIcon className="h-4 w-4" />
+                        Continue with Google
+                      </button>
+                    )}
+
+                    {!isRegister && (
+                      <div className="mt-3.5 flex items-center justify-between border-t border-line pt-3 text-[12px]">
+                        <span className="text-[#64748b]">
+                          Want to preview first?
+                        </span>
+                        <button
+                          type="button"
+                          onClick={signInDemoWorkspace}
+                          disabled={busy !== null}
+                          className="inline-flex items-center gap-1.5 font-semibold text-fg transition-colors hover:text-forge disabled:opacity-60"
+                        >
+                          {busy === 'demo' ? (
+                            <Loader2 size={13} className="animate-spin" />
+                          ) : (
+                            <Play size={11} className="fill-current text-jade" />
+                          )}
+                          Open Sharma Steel demo
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+
+            <p className="mt-2.5 text-center text-[11px] text-[#64748b]">
+              Produces a traceable evidence trail, not a third-party verification opinion.
+            </p>
+          </section>
+        </div>
       </main>
     </div>
   )

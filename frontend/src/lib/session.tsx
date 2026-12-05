@@ -35,7 +35,7 @@ export const DEMO_BASELINE: Baseline = {
   totalEmissions: 19800,
   carbonIntensity: 1.1,
   sectorMedian: 1.35,
-  cbamExposure: 26869000,
+  cbamExposure: 26888398,
   euCarbonPrice: 70,
   evidenceTrail: [
     {
