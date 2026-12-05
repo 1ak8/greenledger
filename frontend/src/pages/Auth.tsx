@@ -237,7 +237,7 @@ export function AuthPage() {
 
   const [mode, setMode] = useState<'signin' | 'signup'>('signin')
   const [step, setStep] = useState<1 | 2>(1)
-  const [busy, setBusy] = useState<'form' | 'google' | null>(null)
+  const [busy, setBusy] = useState<'form' | 'google' | 'demo' | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -377,6 +377,19 @@ export function AuthPage() {
       navigate('/', { replace: true })
     } catch (err) {
       setError(messageOf(err, 'Could not sign in. Please check your details.'))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  async function signInDemoWorkspace() {
+    resetMessages()
+    setBusy('demo')
+    try {
+      await signIn('ramesh@gmail.com', 'Ramesh@2026')
+      navigate('/', { replace: true })
+    } catch (err) {
+      setError(messageOf(err, 'Could not open the demo workspace.'))
     } finally {
       setBusy(null)
     }
@@ -688,6 +701,17 @@ export function AuthPage() {
                       </>
                     )}
                   </button>
+
+                  <div className="text-center">
+                    <button
+                      type="button"
+                      onClick={signInDemoWorkspace}
+                      disabled={busy !== null}
+                      className="cursor-pointer bg-transparent p-0 text-[11.5px] font-medium text-[#9aa7b6] transition-colors hover:text-[#64748b] disabled:cursor-default disabled:opacity-60"
+                    >
+                      demo-workspace
+                    </button>
+                  </div>
                 </form>
               )}
 
