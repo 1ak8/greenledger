@@ -456,88 +456,94 @@ export function AuthPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-ink text-fg lg:h-screen lg:overflow-hidden">
-      {/* Minimal Top Bar */}
+      {/* Full-width Top Bar */}
       <header className="sticky top-0 z-20 shrink-0 border-b border-line/80 bg-white/80 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-[1200px] items-center justify-between px-5 sm:px-8">
+        <div className="mx-auto flex h-[60px] w-full max-w-[1520px] items-center justify-between px-5 sm:px-10 lg:px-14">
           <Brand />
-          <div className="flex items-center gap-2.5">
-            <span className="hidden text-[12px] text-[#64748b] sm:inline">
+          <div className="flex items-center gap-3">
+            <span className="hidden text-[12.5px] font-medium text-[#64748b] sm:inline">
               MFFS Sustainability · IIT Indore
             </span>
-            <span className="rounded-full border border-line bg-[#f8fafc] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[#475569]">
+            <span className="rounded-full border border-line bg-[#f8fafc] px-3 py-1 font-mono text-[11px] font-medium text-[#475569]">
               FY 2026–27
             </span>
           </div>
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="mx-auto flex w-full max-w-[1200px] flex-1 items-center px-5 py-6 sm:px-8 lg:min-h-0 lg:py-4">
+      {/* Main Content — uses full screen width without outer dead space */}
+      <main className="mx-auto flex w-full max-w-[1520px] flex-1 items-center px-5 py-6 sm:px-10 lg:min-h-0 lg:px-14 lg:py-6">
         <div
           className={`w-full ${
             isFactoryStep
               ? 'flex justify-center'
-              : 'grid items-center gap-10 lg:grid-cols-[1.05fr_430px] lg:gap-14'
+              : 'grid items-center gap-10 lg:grid-cols-[1.15fr_460px] lg:gap-14 xl:grid-cols-[1.2fr_480px] xl:gap-20'
           }`}
         >
           {/* Left Editorial Column (hidden on Step 2 so factory form stays centered & spacious) */}
           {!isFactoryStep && (
-            <section className="max-w-[560px]">
-              <div className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3 py-1 text-[11.5px] font-medium text-[#475569] shadow-[0_1px_2px_rgba(10,18,34,0.03)]">
-                <span className="h-1.5 w-1.5 rounded-full bg-jade" />
+            <section className="max-w-[680px]">
+              <div className="inline-flex items-center gap-2 rounded-full border border-line bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#475569] shadow-[0_1px_2px_rgba(10,18,34,0.03)]">
+                <span className="h-2 w-2 rounded-full bg-jade" />
                 Industrial decarbonisation decision engine
               </div>
 
-              <h1 className="mt-4 font-display text-[34px] font-bold leading-[1.06] tracking-[-0.035em] text-fg sm:text-[40px]">
+              <h1 className="mt-5 font-display text-[36px] font-bold leading-[1.05] tracking-[-0.035em] text-fg sm:text-[44px] xl:text-[52px]">
                 Turn utility bills into a ranked decarbonisation plan.
               </h1>
 
-              <p className="mt-3.5 max-w-[48ch] text-[15px] leading-relaxed text-[#475569]">
+              <p className="mt-4 max-w-[54ch] text-[15.5px] leading-relaxed text-[#475569] xl:text-[16.5px]">
                 Build a traceable Scope 1 &amp; 2 baseline from existing plant
                 records, quantify EU CBAM exposure, and simulate green capex by
                 rupees saved per tonne abated.
               </p>
 
               {/* Minimal Proof Strip */}
-              <div className="mt-6 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[12px] border border-line bg-white shadow-[0_1px_2px_rgba(10,18,34,0.03)]">
-                <div className="px-4 py-3 sm:px-5">
-                  <p className="text-[11px] font-medium text-[#64748b]">
+              <div className="mt-7 grid grid-cols-3 divide-x divide-line overflow-hidden rounded-[14px] border border-line bg-white shadow-[0_1px_2px_rgba(10,18,34,0.03)]">
+                <div className="px-5 py-4 sm:px-6">
+                  <p className="text-[11.5px] font-medium text-[#64748b]">
                     Baseline
                   </p>
-                  <p className="num mt-0.5 text-[18px] font-bold text-fg sm:text-[19px]">
+                  <p className="num mt-1 text-[20px] font-bold text-fg sm:text-[22px]">
                     19,800
                   </p>
-                  <p className="text-[11px] text-[#64748b]">tCO₂e / yr</p>
+                  <p className="mt-0.5 text-[11.5px] text-[#64748b]">
+                    tCO₂e / yr
+                  </p>
                 </div>
-                <div className="px-4 py-3 sm:px-5">
-                  <p className="text-[11px] font-medium text-[#64748b]">
+                <div className="px-5 py-4 sm:px-6">
+                  <p className="text-[11.5px] font-medium text-[#64748b]">
                     CBAM exposure
                   </p>
-                  <p className="num mt-0.5 text-[18px] font-bold text-fg sm:text-[19px]">
+                  <p className="num mt-1 text-[20px] font-bold text-fg sm:text-[22px]">
                     ₹2.69 Cr
                   </p>
-                  <p className="text-[11px] text-[#64748b]">at €70/t CO₂</p>
+                  <p className="mt-0.5 text-[11.5px] text-[#64748b]">
+                    at €70/t CO₂
+                  </p>
                 </div>
-                <div className="px-4 py-3 sm:px-5">
-                  <p className="text-[11px] font-medium text-[#64748b]">
+                <div className="px-5 py-4 sm:px-6">
+                  <p className="text-[11.5px] font-medium text-[#64748b]">
                     Blended payback
                   </p>
-                  <p className="num mt-0.5 text-[18px] font-bold text-jade sm:text-[19px]">
+                  <p className="num mt-1 text-[20px] font-bold text-jade sm:text-[22px]">
                     2.14 yrs
                   </p>
-                  <p className="text-[11px] text-[#64748b]">−935 t/yr abated</p>
+                  <p className="mt-0.5 text-[11.5px] text-[#64748b]">
+                    −935 t/yr abated
+                  </p>
                 </div>
               </div>
 
               {/* Clean Highlights */}
-              <ul className="mt-5 space-y-2">
+              <ul className="mt-6 space-y-2.5">
                 {HIGHLIGHTS.map((item) => (
                   <li
                     key={item}
-                    className="flex items-start gap-2.5 text-[13px] text-[#334155]"
+                    className="flex items-start gap-3 text-[14px] text-[#334155]"
                   >
-                    <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-jade-light text-jade">
-                      <Check size={11} strokeWidth={2.8} />
+                    <span className="mt-0.5 flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-jade-light text-jade">
+                      <Check size={12} strokeWidth={2.8} />
                     </span>
                     <span>{item}</span>
                   </li>
@@ -549,20 +555,20 @@ export function AuthPage() {
           {/* Right Auth Card */}
           <section
             className="w-full"
-            style={{ maxWidth: isFactoryStep ? 740 : 430 }}
+            style={{ maxWidth: isFactoryStep ? 860 : 480 }}
           >
-            <div className="rounded-[14px] border border-[#dfe6f0] bg-white p-5 shadow-[0_1px_2px_rgba(10,18,34,0.04),0_20px_44px_-28px_rgba(10,18,34,0.14)] sm:p-6 lg:max-h-[calc(100vh-104px)] lg:overflow-y-auto">
+            <div className="rounded-[16px] border border-[#dfe6f0] bg-white p-6 shadow-[0_1px_2px_rgba(10,18,34,0.04),0_20px_44px_-28px_rgba(10,18,34,0.14)] sm:p-7 lg:max-h-[calc(100vh-110px)] lg:overflow-y-auto">
               {/* Header */}
               <div className="flex items-start justify-between gap-3">
                 <div>
-                  <h2 className="font-display text-[21px] font-bold tracking-[-0.025em] text-fg">
+                  <h2 className="font-display text-[22px] font-bold tracking-[-0.025em] text-fg">
                     {isRegister
                       ? activeStep === 1
                         ? 'Create your account'
                         : 'Set up your factory'
                       : 'Sign in'}
                   </h2>
-                  <p className="mt-0.5 text-[13px] text-[#64748b]">
+                  <p className="mt-1 text-[13.5px] text-[#64748b]">
                     {isRegister
                       ? activeStep === 1
                         ? 'Step 1 of 2 · Account credentials'
@@ -583,10 +589,10 @@ export function AuthPage() {
                 <div
                   role="tablist"
                   aria-label="Authentication"
-                  className="relative mt-4 grid grid-cols-2 rounded-[9px] border border-line bg-[#f4f6fa] p-1"
+                  className="relative mt-5 grid grid-cols-2 rounded-[10px] border border-line bg-[#f4f6fa] p-1"
                 >
                   <span
-                    className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-[6px] border border-[#e2e8f0] bg-white shadow-[0_1px_2px_rgba(10,18,34,0.06)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
+                    className="absolute inset-y-1 left-1 w-[calc(50%-4px)] rounded-[7px] border border-[#e2e8f0] bg-white shadow-[0_1px_2px_rgba(10,18,34,0.06)] transition-transform duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]"
                     style={{
                       transform:
                         mode === 'signin'
@@ -606,7 +612,7 @@ export function AuthPage() {
                       role="tab"
                       aria-selected={mode === value}
                       onClick={() => switchMode(value)}
-                      className={`relative z-10 h-8.5 rounded-[6px] text-[13px] font-semibold transition-colors ${
+                      className={`relative z-10 h-9 rounded-[7px] text-[13px] font-semibold transition-colors ${
                         mode === value
                           ? 'text-fg'
                           : 'text-[#64748b] hover:text-fg-dim'
