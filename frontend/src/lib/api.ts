@@ -147,6 +147,9 @@ export const uploadDocument = (
 export const getUploads = (companyId: string) =>
   api.get<UploadDoc[]>(`/api/upload/${companyId}`).then((r) => r.data)
 
+export const deleteUpload = (id: string) =>
+  api.delete<{ ok: boolean }>(`/api/upload/${id}`).then((r) => r.data)
+
 export const updateUpload = (
   id: string,
   extractedData: UploadDoc['extractedData'],

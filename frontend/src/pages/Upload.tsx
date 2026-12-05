@@ -7,11 +7,13 @@ import {
   FileSearch,
   Plus,
   ShieldCheck,
+  X,
 } from 'lucide-react'
 import { PageHeader, Panel, Empty, Badge } from '../components/ui'
 import { FileDropzone } from '../components/FileDropzone'
 import {
   computeBaseline,
+  deleteUpload,
   getUploads,
   updateUpload,
   uploadDocument,
@@ -129,6 +131,7 @@ export function Upload() {
   const [calculating, setCalculating] = useState(false)
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
   const [saving, setSaving] = useState<Record<string, boolean>>({})
+  const [removing, setRemoving] = useState<Record<string, boolean>>({})
 
   const draftOf = (u: UploadDoc): Draft =>
     drafts[u._id] ?? defaultDraft(u.fileType)
@@ -277,6 +280,27 @@ export function Upload() {
       setError(msg)
     } finally {
       setSaving((s) => ({ ...s, [u._id]: false }))
+    }
+  }
+
+  async function removeUpload(u: UploadDoc) {
+    setRemoving((r) => ({ ...r, [u._id]: true }))
+    setError(null)
+    try {
+      await deleteUpload(u._id)
+      setUploads((prev) => prev.filter((x) => x._id !== u._id))
+      setDrafts((d) => {
+        const next = { ...d }
+        delete next[u._id]
+        return next
+      })
+    } catch (err) {
+      const msg =
+        (err as { response?: { data?: { error?: string } } }).response?.data
+          ?.error || 'Could not remove this document.'
+      setError(msg)
+    } finally {
+      setRemoving((r) => ({ ...r, [u._id]: false }))
     }
   }
 
@@ -456,6 +480,16 @@ export function Upload() {
                               : 'checked by rules'}
                         </span>
                       )}
+                      <button
+                        type="button"
+                        onClick={() => removeUpload(u)}
+                        disabled={removing[u._id]}
+                        aria-label={`Remove ${u.originalName || 'this document'}`}
+                        title="Remove this document"
+                        className="ml-auto flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#b91c1c]/70 transition-colors hover:bg-[#fdecec] hover:text-[#b91c1c] disabled:opacity-50"
+                      >
+                        <X size={15} strokeWidth={2.4} />
+                      </button>
                     </div>
                     <p className="mt-1.5 text-[12px] leading-relaxed text-[#7f1d1d]">
                       {u.validation?.reason ||

@@ -93,4 +93,27 @@ router.put("/:id", async (req, res, next) => {
   }
 });
 
+router.delete("/:id", async (req, res, next) => {
+  try {
+    const doc = await Upload.findById(req.params.id);
+    if (!doc) return res.status(404).json({ error: "Upload not found" });
+    const companyId = doc.companyId;
+    if (doc.filePath && fs.existsSync(doc.filePath)) {
+      try {
+        fs.unlinkSync(doc.filePath);
+      } catch (err) {
+        console.error("Could not delete upload file:", err.message);
+      }
+    }
+    await Upload.deleteOne({ _id: doc._id });
+    // Removing a document changes what belongs in the baseline, so refresh it.
+    await computeBaseline(companyId).catch((err) =>
+      console.error("Baseline refresh after delete failed:", err.message),
+    );
+    res.json({ ok: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
 module.exports = router;
